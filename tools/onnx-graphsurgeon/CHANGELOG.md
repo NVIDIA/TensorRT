@@ -25,6 +25,8 @@ Dates are in YYYY-MM-DD format.
 - Fixed `export_onnx()` overwriting the `producer_name` and `producer_version` keyword arguments with the graph's own
   values.
 - Fixed `Graph.copy()` not copying `producer_name` and `producer_version`.
+- Fixed an `EncodeError` when exporting a graph containing an initializer larger than 2 GiB, which previously prevented
+  such models from being saved with external data.
 
 
 ## v0.6.2 (2026-05-21)
