@@ -20,6 +20,8 @@ Dates are in YYYY-MM-DD format.
   attempting to allocate the full dense array.
 - Report an `OnnxGraphSurgeonException` instead of a `ValueError` when importing a sparse `Constant` whose
   `SparseTensorProto` declares a negative dense dimension.
+- Fixed a bug where shape tensor cast elision in `fold_constants()` left a disconnected tensor, producing an invalid model,
+  when the output of the elided node was consumed by more than one `Cast` node.
 
 
 ## v0.6.2 (2026-05-21)
