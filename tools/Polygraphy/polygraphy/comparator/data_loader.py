@@ -100,7 +100,7 @@ class ArraySampler:
                 (self.rng.random_sample(size=shape) * scale + shift).astype(dtype)
             )
         elif self.data_loader_backend_module == "torch":
-            return torch.rand(shape, generator=self.rng, dtype=dtype)
+            return torch.rand(shape, generator=self.rng, dtype=dtype) * scale + shift
 
     def constant_array(self, shape, dtype):
         dtype = (
