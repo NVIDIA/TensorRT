@@ -122,6 +122,20 @@ class TestDataLoader:
         feed_dict = data_loader[0]
         assert np.all((feed_dict["X"] >= min_val) & (feed_dict["X"] <= max_val))
 
+    @pytest.mark.parametrize(
+        "min_val, max_val",
+        [(5.0, 6.0), (-3.0, -2.5), (0.0, float("inf")), (float("-inf"), 0.0)],
+    )
+    def test_val_range_float_torch(self, min_val, max_val):
+        data_loader = DataLoader(
+            input_metadata=meta(np.float32),
+            val_range=(min_val, max_val),
+            data_loader_backend_module="torch",
+        )
+        x = data_loader[0]["X"]
+        assert util.array.is_torch(x)
+        assert torch.all((x >= min_val) & (x <= max_val))
+
     @pytest.mark.parametrize("dtype", [np.int32, np.int64, np.float32])
     def test_val_range_dict(self, dtype):
         val_range = {"X": (2, 5), "Y": (-1, 2)}
