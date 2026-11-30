@@ -623,6 +623,45 @@ class TestCosineSimilarityCompareFunc:
         assert not result
         assert np.isnan(result.cosine_similarity)
 
+    @pytest.mark.parametrize(
+        "array_type", [np.array, build_torch], ids=["numpy", "torch"]
+    )
+    @pytest.mark.parametrize(
+        "vals0, vals1, expected",
+        [
+            ([1.0, 2.0, 3.0], [1.0, 2.0, 3.0], 1.0),
+            ([1.0, 2.0, 3.0], [-1.0, -2.0, -3.0], -1.0),
+            ([1.0, 0.0], [0.0, 1.0], 0.0),
+            ([3.0, 4.0], [4.0, 3.0], 24.0 / 25.0),
+        ],
+    )
+    @pytest.mark.parametrize("dtype", [np.float32, np.float64])
+    @pytest.mark.parametrize(
+        "scale0, scale1", [(1e-30, 1e30), (1e30, 1e30), (1e-30, 1e-30)]
+    )
+    def test_independent_of_output_scale(
+        self, array_type, vals0, vals1, expected, dtype, scale0, scale1
+    ):
+        # Squaring values this large or small overflows/underflows float32, which used to give NaN
+        # or a wrong similarity even though the scaled vectors have the same cosine similarity.
+        res0 = IterationResult(
+            outputs={"output": array_type(np.array(vals0) * scale0, dtype=dtype)}
+        )
+        res1 = IterationResult(
+            outputs={"output": array_type(np.array(vals1) * scale1, dtype=dtype)}
+        )
+        result = CosineSimilarityCompareFunc(cosine_similarity_threshold=-1.0)(
+            res0, res1
+        )["output"]
+        assert np.isclose(result.cosine_similarity, expected, atol=1e-6)
+
+    def test_tiny_orthogonal_vectors_fail(self):
+        res0 = IterationResult(outputs={"output": np.array([1e-200, 0.0])})
+        res1 = IterationResult(outputs={"output": np.array([0.0, 1e-200])})
+        result = CosineSimilarityCompareFunc()(res0, res1)["output"]
+        assert not result
+        assert np.isclose(result.cosine_similarity, 0.0)
+
 
 class TestPsnrCompareFunc:
     def test_identical_outputs(self):
