@@ -828,6 +828,56 @@ class TestToposort(object):
         graph.toposort()
         assert graph.functions == [func1, func2, func3, func4]
 
+    def test_function_with_graph_subgraph(self):
+        # A graph with both a function and a node with a subgraph (e.g. If) must
+        # not recurse infinitely while computing function dependencies.
+        func1 = self.make_single_node_function("func1", [])
+        cond = Variable("cond")
+        out = Variable("out")
+        branch = Graph(
+            nodes=[Node("Identity", inputs=[Variable("x")], outputs=[Variable("res")])],
+            outputs=[Variable("res")],
+        )
+        if_node = Node(
+            op="If",
+            name="Test0",
+            inputs=[cond],
+            outputs=[out],
+            attrs={"then_branch": branch, "else_branch": branch},
+        )
+        graph = Graph(nodes=[if_node], functions=[func1])
+        graph.toposort()
+        assert graph.functions == [func1]
+
+    def test_function_order_with_subgraph_dep(self):
+        # A function used only inside a subgraph (e.g. an If branch) of another
+        # function must still be ordered before its user.
+        func1 = self.make_single_node_function("func1", [])
+        func2 = self.make_single_node_function("func2", [])
+        inner_out = Variable("inner_res")
+        branch = Graph(
+            nodes=[
+                Node(
+                    "func2",
+                    domain=Function.DEFAULT_DOMAIN,
+                    inputs=[func1.inputs[0]],
+                    outputs=[inner_out],
+                )
+            ],
+            outputs=[inner_out],
+        )
+        inner_if = Node(
+            op="If",
+            inputs=[Variable("cond")],
+            outputs=func1.outputs,
+            attrs={"then_branch": branch, "else_branch": branch},
+        )
+        func1.nodes = [inner_if]
+
+        graph = Graph(functions=[func1, func2])
+        graph.toposort()
+        assert graph.functions == [func2, func1]
+
     def test_function_circular_dep_simple(self):
         func = self.make_single_node_function("func", ["func"])
         graph = Graph(functions=[func])
