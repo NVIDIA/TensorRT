@@ -87,6 +87,38 @@ class TestDecoder:
         ):
             from_json(d_json)
 
+    def test_legacy_type_marker(self):
+        legacy = to_json(
+            {"x": -1, "__polygraphy_encoded_Dummy": constants.LEGACY_TYPE_MARKER}
+        )
+
+        assert from_json(legacy).x == -1
+
+    # Keys can collide with registered type names, e.g. a tensor named "Tensor" in saved inputs.
+    @pytest.mark.parametrize("name", ["ndarray", "Tensor", "RunResults"])
+    def test_array_under_registered_type_name(self, name):
+        feed_dicts = [{name: np.arange(4, dtype=np.float32).reshape(1, 4)}]
+
+        decoded = from_json(to_json(feed_dicts))
+
+        assert list(decoded[0].keys()) == [name]
+        assert np.array_equal(decoded[0][name], feed_dicts[0][name])
+    @pytest.mark.parametrize(
+        "malformed",
+        [
+            # Missing the "lst" field -> decoder raises a raw KeyError.
+            '{"polygraphy_class": "RunResults"}',
+            # Wrong-typed "lst" field -> decoder raises a raw TypeError.
+            '{"polygraphy_class": "RunResults", "lst": 5}',
+        ],
+    )
+    def test_error_on_malformed_json(self, malformed):
+        # A decode-time error from a registered decoder (e.g. a missing/wrong-typed field) must
+        # surface as the documented PolygraphyException, not a raw KeyError/TypeError leaking out
+        # of json.loads (see the from_json/load "Raises: PolygraphyException" contract).
+        with pytest.raises(PolygraphyException, match="Could not decode serialized type"):
+            RunResults.from_json(malformed)
+
     def test_names_correct(self):
         # Trigger `try_register_common_json`
         d = Dummy(x=-1)
