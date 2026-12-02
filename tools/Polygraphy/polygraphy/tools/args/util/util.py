@@ -30,6 +30,9 @@ def cast(val):
     Cast a value from a string to one of:
     [int, float, str, List[int], List[float], List[str]]
 
+    Values enclosed in brackets are parsed as lists and must be well-formed -
+    they must start with ``[`` and end with ``]``.
+
     Args:
         val (str): The value to cast.
 
@@ -38,8 +41,13 @@ def cast(val):
     """
     val = str(val.strip())
 
-    if val.strip("[]") != val:
-        return [cast(elem) for elem in val.strip("[]").split(",")]
+    if val.startswith(("[", "]")) or val.endswith(("[", "]")):
+        if not (val.startswith("[") and val.endswith("]")):
+            G_LOGGER.critical(
+                f"Invalid list: '{val}'. Note: A list must start with '[' and end with ']', "
+                "with no extra or reversed brackets."
+            )
+        return [cast(elem) for elem in val[1:-1].split(",")]
 
     try:
         return int(val)  # This fails for float strings like '0.0'
