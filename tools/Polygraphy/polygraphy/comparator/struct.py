@@ -240,7 +240,7 @@ class RunResults(TypedList(lambda: tuple)):
                     A dictionary or RunResults instance from which to update this one.
         """
         for name, iteration_results in other.items():
-            self.lst[name] = iteration_results
+            self[name] = iteration_results
         return self
 
     def add(self, out_list, runtime=None, runner_name=None):

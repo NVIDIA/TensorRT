@@ -3,6 +3,13 @@
 Dates are in YYYY-MM-DD format.
 
 
+## vNext
+### Fixed
+- Fixed `RunResults.update()` raising `TypeError: list indices must be integers or slices, not str`
+  when merging run results with named runners, e.g. when combining results loaded from two saved
+  output files. Named runners are now added or replaced as documented.
+
+
 ## v0.53.9 (2026-11-16)
 ### Fixed
 - Fixed `inspect sparsity` and the `surgeon` subtools that check 2:4 sparsity misreading BF16

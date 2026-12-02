@@ -122,6 +122,20 @@ class TestRunResults:
             isinstance(iter_result, IterationResult) for iter_result in iter_results
         )
 
+    def test_update(self, run_results):
+        other = RunResults()
+        other.append(("runner2", make_iter_results("runner2")))
+
+        # A new runner is appended, and update() returns self.
+        assert run_results.update(other) is run_results
+        assert list(run_results.keys()) == ["runner0", "runner1", "runner2"]
+        assert run_results["runner2"] == other["runner2"]
+
+        # An existing runner is replaced, and a plain dict is also accepted.
+        run_results.update({"runner0": []})
+        assert run_results["runner0"] == []
+        assert list(run_results.keys()) == ["runner0", "runner1", "runner2"]
+
 
 @pytest.mark.parametrize("module", [torch, np])
 class TestLazyArray:
