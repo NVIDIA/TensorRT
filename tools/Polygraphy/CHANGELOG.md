@@ -3,6 +3,13 @@
 Dates are in YYYY-MM-DD format.
 
 
+## vNext
+### Fixed
+- Tensor metadata arguments with a malformed shape, such as `--shape input:[1,2` (missing, extra,
+  or reversed brackets), are no longer silently parsed like a well-formed list (e.g. `[1,2` was
+  accepted as `[1, 2]`). Malformed lists now fail with a clear error instead.
+
+
 ## v0.53.9 (2026-11-16)
 ### Fixed
 - Fixed `inspect sparsity` and the `surgeon` subtools that check 2:4 sparsity misreading BF16

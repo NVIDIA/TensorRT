@@ -71,6 +71,33 @@ class TestParseMeta:
         meta = args_util.parse_meta(meta_args, includes_dtype=False)
         assert meta[name].shape == ["batch", 3, 224, 224]
 
+    @pytest.mark.parametrize("shape", ["[1,2", "1,2]", "]1,2[", "[1,2]]"])
+    def test_parse_shape_malformed_brackets(self, name, shape):
+        # A shape with a missing, extra, or reversed bracket must be rejected
+        # instead of being parsed like a well-formed list.
+        meta_args = [f"{name}:{shape}"]
+        with pytest.raises(PolygraphyException, match="Invalid list"):
+            args_util.parse_meta(meta_args, includes_dtype=False)
+
+
+class TestCast:
+    @pytest.mark.parametrize(
+        "val, expected",
+        [
+            ("[1,2]", [1, 2]),
+            ("[1,2,]", [1, 2, ""]),
+            ('["batch",3]', ["batch", 3]),
+            ("some[text]here", "some[text]here"),
+        ],
+    )
+    def test_cast(self, val, expected):
+        assert args_util.cast(val) == expected
+
+    @pytest.mark.parametrize("val", ["[1,2", "1,2]", "]1,2[", "[1,2]]", "[", "]"])
+    def test_cast_malformed_list(self, val):
+        with pytest.raises(PolygraphyException, match="Invalid list"):
+            args_util.cast(val)
+
 
 class TestRunScript:
     def test_default_args(self):
