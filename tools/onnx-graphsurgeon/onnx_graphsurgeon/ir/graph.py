@@ -593,12 +593,14 @@ class Graph(object):
                 # Find all functions used in this list of nodes.
                 def get_used_funcs(nodes):
                     inputs = {}
-                    for subgraph in self.subgraphs():
-                        inputs.update(get_used_funcs(subgraph.nodes))
                     for node in nodes:
                         func_id = (node.domain, node.op)
                         if func_id in func_id_to_func:
                             inputs[func_id] = func_id_to_func[func_id]
+                        # Recurse into the subgraphs of this node so that functions
+                        # used only inside control flow branches are also found.
+                        for subgraph in node.subgraphs():
+                            inputs.update(get_used_funcs(subgraph.nodes))
                     return inputs
 
                 if isinstance(node_or_func, Node):

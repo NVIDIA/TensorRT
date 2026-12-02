@@ -10,6 +10,9 @@ Dates are in YYYY-MM-DD format.
 
 ### Fixed
 - Fixed a `TypeError` when importing a model containing a local function with a `GRAPH`-typed attribute default value.
+- Fixed `RecursionError` in `Graph.toposort()` when the graph contains both a local function and a
+  node with a subgraph (`If`/`Loop`/`Scan`). Also, functions used only inside the subgraphs of another
+  function's body are no longer missed, so `graph.functions` is always in topological order.
 - Fixed a `KeyError` when importing a tensor whose data type is outside the `onnx.TensorProto.DataType` enum.
 - Report an `OnnxGraphSurgeonException` instead of `UnicodeDecodeError` when importing a model with a `STRING` or `STRINGS` attribute whose bytes are not valid UTF-8.
 - Fixed an unbounded memory allocation when accessing the `values` of a sparse `Constant` whose `SparseTensorProto`
