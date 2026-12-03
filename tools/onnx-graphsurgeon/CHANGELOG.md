@@ -20,6 +20,7 @@ Dates are in YYYY-MM-DD format.
   attempting to allocate the full dense array.
 - Report an `OnnxGraphSurgeonException` instead of a `ValueError` when importing a sparse `Constant` whose
   `SparseTensorProto` declares a negative dense dimension.
+- Fixed a `RecursionError` in `Graph.toposort()` when sorting the functions of a graph that contains subgraphs (e.g. an `If` node). Functions are now also sorted correctly when they use other functions only from within a subgraph.
 
 
 ## v0.6.2 (2026-05-21)
