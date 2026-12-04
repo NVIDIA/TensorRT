@@ -41,9 +41,11 @@ from onnx_models import (
 from onnx_graphsurgeon.exporters.onnx_exporter import (
     OnnxExporter,
     constant_to_onnx_tensor,
+    export_onnx,
 )
 from onnx_graphsurgeon.importers.onnx_importer import OnnxImporter
 from onnx_graphsurgeon.ir.function import Function
+from onnx_graphsurgeon.ir.graph import Graph
 from onnx_graphsurgeon.ir.node import Node
 from onnx_graphsurgeon.ir.tensor import Constant, LazyValues, Tensor, Variable
 
@@ -495,3 +497,24 @@ class TestOnnxExporter(object):
         assert onnx_tensor.data_type == onnx.TensorProto.FLOAT4E2M1
         assert onnx_tensor.raw_data == bytes([0x01, 0x02])
         assert tuple(onnx_tensor.dims) == shape
+
+    @pytest.mark.parametrize(
+        "kwargs, expected",
+        [
+            ({}, ("graph_tool", "1.0")),
+            (
+                {"producer_name": "my_tool", "producer_version": "2.0"},
+                ("my_tool", "2.0"),
+            ),
+            ({"producer_name": "my_tool"}, ("my_tool", "1.0")),
+            ({"producer_version": "2.0"}, ("graph_tool", "2.0")),
+            ({"producer_name": "", "producer_version": ""}, ("", "")),
+        ],
+    )
+    def test_export_producer_fields(self, kwargs, expected) -> None:
+        """Explicit producer kwargs take precedence over the graph's fields."""
+        graph = Graph(producer_name="graph_tool", producer_version="1.0")
+
+        model = export_onnx(graph, **kwargs)
+
+        assert (model.producer_name, model.producer_version) == expected
