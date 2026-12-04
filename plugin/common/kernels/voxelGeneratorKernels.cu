@@ -239,7 +239,7 @@ __global__ void generateFeatures_kernel(
       pillarOutSM[pillar_idx_inBlock][point_idx][5 + 3] = center.x;
       pillarOutSM[pillar_idx_inBlock][point_idx][5 + 4] = center.y;
       if (5 + 5 < voxel_features_size)
-        pillarOutSM[pillar_idx_inBlock][point_idx][warp_size + 5] = center.z;
+        pillarOutSM[pillar_idx_inBlock][point_idx][5 + 5] = center.z;
     } else {
       for (int k = 0; k < voxel_features_size; k++)
         pillarOutSM[pillar_idx_inBlock][point_idx][k] = 0;
