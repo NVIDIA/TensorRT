@@ -623,7 +623,9 @@ def run_comparison(
                 if not isinstance(result, bool):
                     result.output0_name = out0_name
                     result.output1_name = out1_name
-                output_status[out0_name] = result
+                # Keep the first failed comparison for an output with multiple matches.
+                if out0_name not in output_status or output_status[out0_name]:
+                    output_status[out0_name] = result
                 if fail_fast and not output_status[out0_name]:
                     return output_status
 

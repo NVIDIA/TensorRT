@@ -37,6 +37,33 @@ from polygraphy.logger import G_LOGGER
 build_torch = lambda a, **kwargs: util.array.to_torch(np.array(a, **kwargs))
 
 
+@pytest.mark.parametrize(
+    "candidate_names, expected",
+    [
+        (["wrong", "same"], False),
+        (["same", "wrong"], False),
+        (["same", "also_same"], True),
+        (["same"], True),
+    ],
+)
+def test_simple_comparison_with_multiple_output_matches(candidate_names, expected):
+    reference = IterationResult({"out": np.array([1.0], dtype=np.float32)})
+    candidate = IterationResult(
+        {
+            "wrong": np.array([9.0], dtype=np.float32),
+            "same": np.array([1.0], dtype=np.float32),
+            "also_same": np.array([1.0], dtype=np.float32),
+        }
+    )
+    compare = SimpleCompareFunc(
+        atol=0,
+        rtol=0,
+        fail_fast=False,
+        find_output_func=lambda *_: candidate_names,
+    )
+    assert bool(compare(reference, candidate)["out"]) is expected
+
+
 @pytest.mark.parametrize("array_type", [np.array, build_torch], ids=["numpy", "torch"])
 class TestSimpleCompareFunc:
     @pytest.mark.parametrize(
