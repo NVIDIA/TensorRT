@@ -22,6 +22,9 @@ Dates are in YYYY-MM-DD format.
   `SparseTensorProto` declares a negative dense dimension.
 - Fixed a bug where shape tensor cast elision in `fold_constants()` left a disconnected tensor, producing an invalid model,
   when the output of the elided node was consumed by more than one `Cast` node.
+- Fixed `export_onnx()` overwriting the `producer_name` and `producer_version` keyword arguments with the graph's own
+  values.
+- Fixed `Graph.copy()` not copying `producer_name` and `producer_version`.
 
 
 ## v0.6.2 (2026-05-21)

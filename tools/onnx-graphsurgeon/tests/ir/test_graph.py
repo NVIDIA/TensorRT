@@ -1139,6 +1139,14 @@ class TestCopy(object):
         assert new_graph.import_domains == graph.import_domains
         assert new_graph.opset == graph.opset
 
+    def test_copy_keeps_producer_fields(self):
+        graph = Graph(producer_name="my_tool", producer_version="1.0")
+
+        new_graph = graph.copy()
+
+        assert new_graph.producer_name == "my_tool"
+        assert new_graph.producer_version == "1.0"
+
     def test_copy(self):
         def make_graph():
             graph, _ = toposort_multi_tier_output_graph()

@@ -402,7 +402,8 @@ def export_onnx(graph: Graph, do_type_check=True, **kwargs) -> "onnx.ModelProto"
 
         do_type_check (bool): Whether to check that input and output tensors have data types defined, and fail if not.
                               Defaults to True.
-        kwargs: Additional arguments to onnx.helper.make_model
+        kwargs: Additional arguments to onnx.helper.make_model.
+                ``producer_name`` and ``producer_version``, if provided, take precedence over those of the graph.
 
     Returns:
         onnx.ModelProto: A corresponding ONNX model.
@@ -415,8 +416,10 @@ def export_onnx(graph: Graph, do_type_check=True, **kwargs) -> "onnx.ModelProto"
         kwargs["opset_imports"] = update_import_domains(graph)
 
     model = onnx.helper.make_model(onnx_graph, **kwargs)
-    model.producer_name = graph.producer_name
-    model.producer_version = graph.producer_version
+    if "producer_name" not in kwargs:
+        model.producer_name = graph.producer_name
+    if "producer_version" not in kwargs:
+        model.producer_version = graph.producer_version
     model.doc_string = graph.model_doc_string
     if graph.ir_version is not None:
         model.ir_version = graph.ir_version

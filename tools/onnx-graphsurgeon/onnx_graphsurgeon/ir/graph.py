@@ -1553,6 +1553,8 @@ class Graph(object):
             import_domains=self.import_domains,
             functions=copy.copy(self.functions),
             ir_version=self.ir_version,
+            producer_name=self.producer_name,
+            producer_version=self.producer_version,
         )
 
     def __str__(self):
