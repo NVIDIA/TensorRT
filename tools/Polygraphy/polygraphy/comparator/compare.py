@@ -522,6 +522,8 @@ def encode(result):
         field: getattr(result, field) for field in OutputCompareResult.metric_fields()
     }
     dct["thresholds"] = result.thresholds
+    if result.output1_name is not None:
+        dct["output1_name"] = result.output1_name
     # The verdict is computed by the threshold except for the 'elemwise' check, where it is stored;
     # persist whatever was stored (None for the derivable cases).
     dct["passed"] = result._stored_passed
@@ -530,11 +532,13 @@ def encode(result):
 
 @Decoder.register(OutputCompareResult)
 def decode(dct):
-    return OutputCompareResult(
+    result = OutputCompareResult(
         *(dct[field] for field in OutputCompareResult.metric_fields()),
         thresholds=dct["thresholds"],
         passed=dct["passed"],
     )
+    result.output1_name = dct.get("output1_name")
+    return result
 
 
 def _register_single_metric_result(typ):
@@ -543,11 +547,16 @@ def _register_single_metric_result(typ):
     @Encoder.register(typ)
     def encode(result):
         # The verdict is computed by the threshold, so only the metric and threshold are stored.
-        return {field: getattr(result, field), "thresholds": result.thresholds}
+        dct = {field: getattr(result, field), "thresholds": result.thresholds}
+        if result.output1_name is not None:
+            dct["output1_name"] = result.output1_name
+        return dct
 
     @Decoder.register(typ)
     def decode(dct):
-        return typ(dct[field], thresholds=dct["thresholds"])
+        result = typ(dct[field], thresholds=dct["thresholds"])
+        result.output1_name = dct.get("output1_name")
+        return result
 
 
 for _result_type in [
@@ -558,6 +567,38 @@ for _result_type in [
     SnrResult,
 ]:
     _register_single_metric_result(_result_type)
+
+
+class _OutputMatches:
+    """The comparisons for one output matched against multiple candidates."""
+
+    def __init__(self, candidates):
+        self.candidates = candidates
+
+    def __bool__(self):
+        return all(self.candidates.values())
+
+    @property
+    def output1_name(self):
+        # Retain the failing candidate for raw-output diagnostics.
+        return next(
+            (name for name, result in self.candidates.items() if not result),
+            next(reversed(self.candidates)),
+        )
+
+    def describe(self):
+        result = self.candidates[self.output1_name]
+        return None if isinstance(result, bool) else result.describe()
+
+
+@Encoder.register(_OutputMatches)
+def encode(result):
+    return {"candidates": result.candidates}
+
+
+@Decoder.register(_OutputMatches)
+def decode(dct):
+    return _OutputMatches(dct["candidates"])
 
 
 def default_find_output_func(output_name, index, iter_result, base_iter_result):
@@ -601,6 +642,7 @@ def run_comparison(
                 f"Will attempt to compare output: '{out0_name}' [{iter_result0.runner_name}] with multiple outputs: '{list(out1_names)}' [{iter_result1.runner_name}]"
             )
 
+        candidates = OrderedDict()
         for out1_name in out1_names:
             if out1_name is None or out1_name not in iter_result1:
                 G_LOGGER.warning(
@@ -623,11 +665,16 @@ def run_comparison(
                 if not isinstance(result, bool):
                     result.output0_name = out0_name
                     result.output1_name = out1_name
-                # Keep the first failed comparison for an output with multiple matches.
-                if out0_name not in output_status or output_status[out0_name]:
-                    output_status[out0_name] = result
-                if fail_fast and not output_status[out0_name]:
-                    return output_status
+                candidates[out1_name] = result
+                if fail_fast and not result:
+                    break
+
+        if candidates:
+            output_status[out0_name] = (
+                _OutputMatches(candidates) if len(candidates) > 1 else result
+            )
+            if fail_fast and not result:
+                return output_status
 
     mismatched_output_names = [
         name for name, matched in output_status.items() if not matched

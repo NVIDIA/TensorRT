@@ -6,7 +6,8 @@ Dates are in YYYY-MM-DD format.
 ## vNext
 ### Fixed
 - Fixed accuracy comparisons allowing a passing candidate to hide an earlier failure when a custom
-  output matcher returns multiple candidates for the same output.
+  output matcher returns multiple candidates for the same output. Saved accuracy results retain
+  each candidate so changing tolerances also checks every match.
 - Fixed `RunResults.update()` raising `TypeError: list indices must be integers or slices, not str`
   when merging run results with named runners, e.g. when combining results loaded from two saved
   output files. Named runners are now added or replaced as documented.

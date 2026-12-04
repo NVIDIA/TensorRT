@@ -19,6 +19,7 @@ from collections import OrderedDict
 
 from polygraphy import config, mod, util
 from polygraphy.common.interface import TypedDict, TypedList
+from polygraphy.comparator.compare import _OutputMatches
 from polygraphy.json import Decoder, Encoder, add_json_methods, load_json, save_json
 
 # Internal helper (not part of the public polygraphy.json API).
@@ -530,7 +531,7 @@ class AccuracyResult(TypedDict(lambda: tuple, lambda: list)):
         )
 
     @staticmethod
-    def _average_output_fields(iterations, output_name, fields):
+    def _average_output_fields(results, output_name, fields):
         """
         Averages each metric field for a single output across iterations, for an averaged pass/fail
         check. ``NaN`` propagates into the average (so the check fails, as it would per-sample), and
@@ -541,12 +542,11 @@ class AccuracyResult(TypedDict(lambda: tuple, lambda: list)):
         Returns:
             OrderedDict[str, float]: The averaged value of each metric field.
         """
-        results = [
-            iteration[output_name]
-            for iteration in iterations
-            if output_name in iteration
-        ]
-        if any(not hasattr(result, field) for result in results for field in fields):
+        if any(
+            isinstance(result, bool)
+            or any(not hasattr(result, field) for field in fields)
+            for result in results
+        ):
             G_LOGGER.critical(
                 f"Output: {output_name} | Cannot compute an averaged comparison because at "
                 f"least one iteration produced no comparable metrics (e.g. a shape "
@@ -573,8 +573,14 @@ class AccuracyResult(TypedDict(lambda: tuple, lambda: list)):
         for outs in self.values():
             for out in outs:
                 for result in out.values():
-                    if not isinstance(result, bool):
-                        return result.metric_fields()
+                    candidates = (
+                        result.candidates.values()
+                        if isinstance(result, _OutputMatches)
+                        else (result,)
+                    )
+                    for candidate in candidates:
+                        if not isinstance(candidate, bool):
+                            return candidate.metric_fields()
         return []
 
     def output_names(self):
@@ -643,15 +649,40 @@ class AccuracyResult(TypedDict(lambda: tuple, lambda: list)):
         iterations = self[runner_pair]
 
         results = OrderedDict()
-        for output_name in self._collect_output_names(iterations):
-            averaged = self._average_output_fields(iterations, output_name, fields)
-            # Every iteration for an output shares the same per-output thresholds, so reuse them for
-            # the averaged result; its verdict then derives from the averaged metrics.
-            sample = next(it[output_name] for it in iterations if output_name in it)
-            results[output_name] = type(sample)(
+
+        def average(samples, output_name):
+            averaged = self._average_output_fields(samples, output_name, fields)
+            sample = samples[0]
+            return type(sample)(
                 **{field: averaged.get(field) for field in fields},
                 thresholds=sample.thresholds,
             )
+
+        for output_name in self._collect_output_names(iterations):
+            samples = [it[output_name] for it in iterations if output_name in it]
+            if any(isinstance(sample, _OutputMatches) for sample in samples):
+                candidates = OrderedDict()
+                for sample in samples:
+                    if isinstance(sample, _OutputMatches):
+                        for name, result in sample.candidates.items():
+                            candidates.setdefault(name, []).append(result)
+                    else:
+                        name = getattr(sample, "output1_name", None)
+                        if name is None:
+                            G_LOGGER.critical(
+                                f"Output: {output_name} | Cannot average a mix of single and "
+                                "multiple matches without knowing every candidate name. "
+                                "Re-run the comparison from saved raw outputs."
+                            )
+                        candidates.setdefault(name, []).append(sample)
+                results[output_name] = _OutputMatches(
+                    OrderedDict(
+                        (name, average(matches, output_name))
+                        for name, matches in candidates.items()
+                    )
+                )
+            else:
+                results[output_name] = average(samples, output_name)
         return results
 
     @staticmethod
@@ -700,11 +731,15 @@ class AccuracyResult(TypedDict(lambda: tuple, lambda: list)):
                         G_LOGGER.critical(
                             f"No threshold was provided for output: '{output_name}'."
                         )
-                    self._check_rethresholdable(result, threshold, output_name)
-                    # set_thresholds re-derives the verdict from the new thresholds (and drops any
-                    # stored verdict, e.g. a saved elemwise result). Averaged verdicts are computed
-                    # on demand from these per-iteration results, so there is nothing else to update.
-                    result.set_thresholds(threshold)
+                    candidates = (
+                        result.candidates.values()
+                        if isinstance(result, _OutputMatches)
+                        else (result,)
+                    )
+                    for candidate in candidates:
+                        self._check_rethresholdable(candidate, threshold, output_name)
+                    for candidate in candidates:
+                        candidate.set_thresholds(threshold)
         return self
 
 
