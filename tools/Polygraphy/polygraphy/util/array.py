@@ -1456,9 +1456,8 @@ def pad():
                 raise ValueError(
                     f"Number of padding tuples ({len(pads)}) must match number of dimensions ({len(obj.shape)})"
                 )
-            # Convert list of tuple of padding values into list of padding values, and reverse it.
-            torch_pads = [x for pad_tups in pads for x in pad_tups]
-            torch_pads.reverse()
+            # Flatten the padding tuples starting from the last axis. Each tuple keeps its (pre, post) order.
+            torch_pads = [x for pad_tups in reversed(pads) for x in pad_tups]
             return torch.nn.functional.pad(obj, torch_pads, mode, constant_val)
         else:
             if len(axes) != len(pads):
@@ -1467,9 +1466,8 @@ def pad():
             final_pads = [(0, 0) for _ in range(len(obj.shape))]
             for axis, pad_vals in zip(axes, pads):
                 final_pads[axis] = pad_vals
-            # Similarly convert this into a list and reverse it for torch.
-            final_pads = [x for pad_tups in final_pads for x in pad_tups]
-            final_pads.reverse()
+            # Similarly flatten this starting from the last axis for torch.
+            final_pads = [x for pad_tups in reversed(final_pads) for x in pad_tups]
             return torch.nn.functional.pad(obj, final_pads, mode, constant_val)
 
     return {
