@@ -19,7 +19,9 @@ import polygraphy.comparator as comparator_module
 import pytest
 from polygraphy import util
 from polygraphy.comparator import (
+    AccuracyResults,
     BaseCompareFunc,
+    Comparator,
     CosineSimilarityCompareFunc,
     IndicesCompareFunc,
     IterationResult,
@@ -27,7 +29,9 @@ from polygraphy.comparator import (
     OutputCompareResult,
     PerceptualMetricsCompareFunc,
     PsnrCompareFunc,
+    RunResults,
     SimpleCompareFunc,
+    SimpleThreshold,
     SnrCompareFunc,
 )
 from polygraphy.datatype import DataType
@@ -35,6 +39,76 @@ from polygraphy.exception import PolygraphyException
 from polygraphy.logger import G_LOGGER
 
 build_torch = lambda a, **kwargs: util.array.to_torch(np.array(a, **kwargs))
+
+
+@pytest.mark.parametrize(
+    "candidate_names, expected",
+    [
+        (["wrong", "same"], False),
+        (["same", "wrong"], False),
+        (["same", "also_same"], True),
+        (["same"], True),
+    ],
+)
+def test_simple_comparison_with_multiple_output_matches(candidate_names, expected):
+    reference = IterationResult({"out": np.array([1.0], dtype=np.float32)})
+    candidate = IterationResult(
+        {
+            "wrong": np.array([9.0], dtype=np.float32),
+            "same": np.array([1.0], dtype=np.float32),
+            "also_same": np.array([1.0], dtype=np.float32),
+        }
+    )
+    compare = SimpleCompareFunc(
+        atol=0,
+        rtol=0,
+        fail_fast=False,
+        find_output_func=lambda *_: candidate_names,
+    )
+    assert bool(compare(reference, candidate)["out"]) is expected
+
+
+@pytest.mark.parametrize("candidate_names", [["near", "far"], ["far", "near"]])
+@pytest.mark.parametrize("check_average", [False, True])
+@pytest.mark.parametrize("initial_atol", [0, 10])
+def test_saved_accuracy_with_multiple_output_matches(
+    candidate_names, check_average, initial_atol, tmp_path
+):
+    runs = RunResults()
+    runs.add(
+        [{"out": np.array([0.0])}, {"out": np.array([0.0])}],
+        runner_name="reference",
+    )
+    runs.add(
+        [
+            {"near": np.array([2.0]), "far": np.array([9.0])},
+            {"near": np.array([2.0])},
+        ],
+        runner_name="candidate",
+    )
+
+    def match_outputs(_, __, candidate):
+        return [name for name in candidate_names if name in candidate]
+
+    def compare(atol):
+        compare_func = SimpleCompareFunc(
+            atol=atol, rtol=0, check_error_stat="max", find_output_func=match_outputs
+        )
+        return Comparator.compare_accuracy(
+            runs, compare_func=compare_func, check_average=check_average
+        )
+
+    original = compare(initial_atol)
+    assert bool(original) is (initial_atol == 10)
+    path = tmp_path / "accuracy.json"
+    original.save(str(path))
+    restored = AccuracyResults.load(str(path))
+    assert bool(restored) is (initial_atol == 10)
+
+    for atol, expected in [(3, False), (10, True)]:
+        restored.reevaluate(SimpleThreshold("max", atol, 0))
+        assert bool(restored) is expected
+        assert bool(compare(atol)) is expected
 
 
 @pytest.mark.parametrize("array_type", [np.array, build_torch], ids=["numpy", "torch"])
