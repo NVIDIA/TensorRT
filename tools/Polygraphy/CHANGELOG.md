@@ -5,6 +5,8 @@ Dates are in YYYY-MM-DD format.
 
 ## vNext
 ### Fixed
+- Fixed `util.array.pad` padding PyTorch tensors on the wrong side of each axis. The pre and post
+  padding amounts were swapped, so a tensor padded at the end of an axis was padded at the start.
 - Fixed `RunResults.update()` raising `TypeError: list indices must be integers or slices, not str`
   when merging run results with named runners, e.g. when combining results loaded from two saved
   output files. Named runners are now added or replaced as documented.
