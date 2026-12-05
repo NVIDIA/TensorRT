@@ -271,3 +271,24 @@ def test_pad(pads, axes, expected_pads, use_torch):
 
     assert type(padded) == type(obj)
     assert util.array.equal(padded, np.pad(np_arr, expected_pads))
+
+
+@pytest.mark.parametrize("dtype", [np.int32, np.int64, np.uint8])
+@pytest.mark.parametrize(
+    "func, np_func",
+    [
+        (util.array.median, np.median),
+        (
+            lambda obj: util.array.quantile(obj, 0.25),
+            lambda arr: np.quantile(arr, 0.25),
+        ),
+    ],
+    ids=["median", "quantile"],
+)
+def test_integer_median_quantile_match_numpy(dtype, func, np_func):
+    # With an even number of elements, the result falls between two integers.
+    np_arr = np.array([3, 0, 2, 1], dtype=dtype)
+    expected = np_func(np_arr)
+
+    assert float(func(np_arr)) == expected
+    assert float(func(torch.from_numpy(np_arr))) == expected

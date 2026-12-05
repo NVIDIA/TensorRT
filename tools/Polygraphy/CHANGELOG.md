@@ -7,6 +7,10 @@ Dates are in YYYY-MM-DD format.
 ### Fixed
 - Fixed `util.array.pad` padding PyTorch tensors on the wrong side of each axis. The pre and post
   padding amounts were swapped, so a tensor padded at the end of an axis was padded at the start.
+- Fixed `util.array.median` and `util.array.quantile` truncating the result for integer
+  PyTorch tensors. They now return a floating point value like the NumPy implementations, so
+  `SimpleCompareFunc` with `check_error_stat="median"` or `"quantile"` no longer reports a smaller
+  error for integer PyTorch outputs than for the same NumPy outputs.
 - Fixed `RunResults.update()` raising `TypeError: list indices must be integers or slices, not str`
   when merging run results with named runners, e.g. when combining results loaded from two saved
   output files. Named runners are now added or replaced as documented.
