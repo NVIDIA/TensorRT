@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: Copyright (c) 1993-2024 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright (c) 1993-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
  * SPDX-License-Identifier: Apache-2.0
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -47,7 +47,7 @@ __launch_bounds__(nthdsPerCTA) __global__ void softmaxKernel(const float* input,
              * xm = max{x_1, x_2, ..., x_n}
              * e^{x_1} / (e^{x_1} + e^{x_2} + e^{x_n}) = e^{x_1 - xm} / (e^{x_1 - xm} + e^{x_2 - xm} + e^{x_n - xm})
              */
-            float e = exp(input[i * stride + offset] / temp - largest / temp);
+            float e = expf(input[i * stride + offset] / temp - largest / temp);
             sum += e;
             output[i * stride + offset] = e;
         }
@@ -65,7 +65,7 @@ __launch_bounds__(nthdsPerCTA)
     int i = blockIdx.x * nthdsPerCTA + threadIdx.x;
     // Sigmoid function
     if (i < range)
-        data[i] = 1. / (1. + exp(-data[i]));
+        data[i] = 1.f / (1.f + expf(-data[i]));
 }
 
 pluginStatus_t regionGPU(
