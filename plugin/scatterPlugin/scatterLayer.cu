@@ -83,7 +83,9 @@ pluginStatus_t scatterNDInference(
     const char* _updates = (const char*)(updates);
     char* _output = (char*)(output);
     int* wo = (int*)(workspace);
-    int* transformedIdx = wo + sizeof(int)*nOutputDims;
+    // Workspace layout (ScatterND::getWorkspaceSize): Dims::MAX_DIMS transform coefficients, then the transformed
+    // indices. wo is an int*, so the offset is in elements, not bytes.
+    int* transformedIdx = wo + nvinfer1::Dims::MAX_DIMS;
     int* deviceTransformCoeff = wo;
     CSC(cudaMemcpy(workspace, transformCoeff, sizeof(int) * nOutputDims, cudaMemcpyHostToDevice), STATUS_FAILURE);
     transformIdxKernel<<<nRows, 1, 0, stream>>>(transformedIdx, deviceTransformCoeff, _index, sliceRank);
