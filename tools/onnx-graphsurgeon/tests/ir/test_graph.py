@@ -463,6 +463,27 @@ class TestLayer(object):
         assert graph.nodes[-1].outputs == outputs
 
 
+    @pytest.mark.parametrize(
+        "value, expected, dtype",
+        [
+            (np.float32(1.5), 1.5, np.float32),
+            ([np.float32(1.5), np.float32(2.5)], [1.5, 2.5], np.float32),
+            ((1, np.float16(2.5)), [1, 2.5], np.float32),
+            (1.5, 1.5, np.float32),
+            (np.int32(3), 3, np.int64),
+            ([np.int32(3), 4], [3, 4], np.int64),
+            (np.array([1.5], dtype=np.float64), [1.5], np.float64),
+        ],
+    )
+    def test_layer_constant_input_dtype(self, value, expected, dtype):
+        graph = Graph()
+        graph.layer(op="Identity", inputs=[value], outputs=["output"])
+        values = graph.nodes[0].inputs[0].values
+
+        assert values.dtype == dtype
+        np.testing.assert_array_equal(values, expected)
+
+
 class TestFunctionCall(object):
     def make_graph_and_func(self):
         func_output = Variable("test_output", shape=[1, 2, 3], dtype=np.int32)
