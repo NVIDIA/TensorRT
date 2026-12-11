@@ -26,6 +26,7 @@ import sys
 import tempfile
 import zlib
 from collections import OrderedDict
+from numbers import Integral
 from typing import Union
 from fnmatch import fnmatch
 
@@ -771,8 +772,7 @@ def check_called_by(expected_caller_name):
 
 
 def is_dimension_dynamic(dim):
-    is_dim_str = not isinstance(dim, int)
-    return dim is None or is_dim_str or dim < 0
+    return not isinstance(dim, Integral) or dim < 0
 
 
 def num_dynamic_dimensions(shape):
