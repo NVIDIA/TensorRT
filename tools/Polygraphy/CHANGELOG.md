@@ -5,6 +5,8 @@ Dates are in YYYY-MM-DD format.
 
 ## vNext
 ### Fixed
+- Fixed `DataLoader` replacing fixed NumPy integer dimensions with default dimensions
+  when generating inputs.
 - Fixed `util.array.pad` padding PyTorch tensors on the wrong side of each axis. The pre and post
   padding amounts were swapped, so a tensor padded at the end of an axis was padded at the start.
 - Fixed `RunResults.update()` raising `TypeError: list indices must be integers or slices, not str`
