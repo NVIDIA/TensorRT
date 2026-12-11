@@ -918,9 +918,10 @@ class TestCompareAccuracyStreaming:
         mismatch_warnings = [
             str(w) for w in warning_msgs if "different numbers of iterations" in str(w)
         ]
-        assert mismatch_warnings
-        # The warning must report the concrete number actually compared (2), not just "they differ".
-        assert "first 2 iteration(s)" in mismatch_warnings[0]
+        assert len(mismatch_warnings) == 1
+        warning = mismatch_warnings[0]
+        assert "The accuracy result covers only the first 2 iteration(s)." in warning
+        assert "Extra iterations were skipped." in warning
 
     def test_accuracy_results_bool_false_when_any_func_fails(self):
         # AccuracyResults is falsy as soon as any contained AccuracyResult fails.

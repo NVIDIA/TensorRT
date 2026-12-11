@@ -44,55 +44,6 @@ In this example, we'll demonstrate how to accomplish this with Polygraphy.
         --atol 0.001 --rtol 0.001 --check-error-stat median
     ```
 
-### Verifying Archived Runs (Optional)
-
-When you archive a reference run, keep the model, saved inputs, saved outputs,
-and checksum manifest together. Check the files against the manifest before
-replaying the inputs. A successful comparison can cover fewer iterations than
-the reference contains, so also check the three saved iteration counts.
-
-Run this from the example directory in Bash. On systems without `sha256sum`,
-use `shasum -a 256` in both checksum commands.
-
-<!-- Polygraphy Test: Ignore Start -->
-```bash
-(
-    set -e
-    archive_dir=$(mktemp -d)
-    printf 'Reference archive: %s\n' "$archive_dir"
-    cp identity.onnx "$archive_dir/"
-    cd "$archive_dir"
-
-    polygraphy run identity.onnx --onnxrt --iterations 2 \
-        --save-inputs inputs.json --save-outputs reference.json
-    sha256sum identity.onnx inputs.json reference.json > SHA256SUMS
-
-    # For a later replay, resume here in the restored archive with set -e enabled.
-    sha256sum -c SHA256SUMS
-    polygraphy run identity.onnx --onnxrt \
-        --load-inputs inputs.json --load-outputs reference.json --save-outputs replay.json
-
-    python3 - <<'PY'
-from polygraphy.comparator import RunResults
-from polygraphy.json import load_json
-
-[(_, reference_iterations)] = RunResults.load("reference.json").items()
-[(_, replay_iterations)] = RunResults.load("replay.json").items()
-
-input_count = len(load_json("inputs.json"))
-reference_count = len(reference_iterations)
-replay_count = len(replay_iterations)
-if not input_count == reference_count == replay_count == 2:
-    raise SystemExit(
-        f"Expected 2 iterations each, got {input_count} inputs, "
-        f"{reference_count} reference outputs, and {replay_count} replay outputs."
-    )
-print("Verified both iterations.")
-PY
-)
-```
-<!-- Polygraphy Test: Ignore End -->
-
 ### Comparing Different Models
 
 We can also use this technique to compare different models, like TensorRT engines
