@@ -772,6 +772,7 @@ def check_called_by(expected_caller_name):
 
 
 def is_dimension_dynamic(dim):
+    # A negative extent, such as TensorRT's -1, marks a dynamic dimension.
     return not isinstance(dim, Integral) or dim < 0
 
 
