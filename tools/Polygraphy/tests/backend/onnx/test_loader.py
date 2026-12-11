@@ -17,6 +17,7 @@
 import os
 import tempfile
 
+import google.protobuf.message
 import numpy as np
 import onnx
 import onnx_graphsurgeon as gs
@@ -361,6 +362,54 @@ class TestSaveOnnx:
             finally:
                 if os.path.exists(data.name):
                     os.remove(data.name)
+
+    def test_external_data_when_model_too_large_to_size(self, monkeypatch):
+        # protobuf raises EncodeError from ByteSize() for models over the
+        # 2 GiB serialization limit instead of returning a size. Simulate
+        # that with a small model so this test does not need a real 2 GiB
+        # model. Saving should fall back to external data instead of
+        # propagating the error.
+        def oversized_bytesize(self):
+            raise google.protobuf.message.EncodeError(
+                "Failed to serialize proto"
+            )
+
+        monkeypatch.setattr(onnx.ModelProto, "ByteSize", oversized_bytesize)
+
+        with tempfile.TemporaryDirectory() as outdir:
+            outpath = os.path.join(outdir, "model.onnx")
+            model = OnnxFromPath(ONNX_MODELS["const_foldable"].path)
+            loader = SaveOnnx(model, outpath)
+            loader()
+            assert is_file_non_empty(outpath)
+
+    def test_external_data_path_set_when_model_too_large_to_size(
+        self, monkeypatch
+    ):
+        # Same EncodeError simulation as above, but with an explicitly set
+        # external_data_path. The model size is not needed at all in that
+        # case, so saving should not fail either, and the external data
+        # should land at the requested path.
+        def oversized_bytesize(self):
+            raise google.protobuf.message.EncodeError(
+                "Failed to serialize proto"
+            )
+
+        monkeypatch.setattr(onnx.ModelProto, "ByteSize", oversized_bytesize)
+
+        with tempfile.TemporaryDirectory() as outdir:
+            outpath = os.path.join(outdir, "model.onnx")
+            data_name = "weights.bin"
+            model = OnnxFromPath(ONNX_MODELS["const_foldable"].path)
+            loader = SaveOnnx(
+                model,
+                outpath,
+                external_data_path=data_name,
+                size_threshold=0,
+            )
+            loader()
+            assert is_file_non_empty(outpath)
+            assert is_file_non_empty(os.path.join(outdir, data_name))
 
 
 @pytest.fixture()
