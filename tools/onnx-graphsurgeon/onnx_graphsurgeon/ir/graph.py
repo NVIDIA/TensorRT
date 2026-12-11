@@ -99,6 +99,7 @@ class Graph(object):
         outputs: Sequence[Tensor] = None,
         name=None,
         doc_string=None,
+        model_doc_string=None,
         opset=None,
         import_domains=None,
         producer_name: str = None,
@@ -113,6 +114,7 @@ class Graph(object):
             outputs (Sequence[Tensor]): A list of graph output Tensors.
             name (str): The name of the graph. Defaults to "onnx_graphsurgeon_graph".
             doc_string (str): A doc_string for the graph. Defaults to "".
+            model_doc_string (str): A doc_string for the model that this graph belongs to. Defaults to "".
             opset (int): The ONNX opset to use when exporting this graph.
             producer_name (str): The name of the tool used to generate the model. Defaults to "".
             producer_version (str): The version of the generating tool. Defaults to "".
@@ -126,6 +128,7 @@ class Graph(object):
         self.__name__ = self.name
 
         self.doc_string = misc.default_value(doc_string, "")
+        self.model_doc_string = misc.default_value(model_doc_string, "")
         self.opset = misc.default_value(opset, Graph.DEFAULT_OPSET)
         self.producer_name = misc.default_value(producer_name, "")
         self.producer_version = misc.default_value(producer_version, "")
@@ -590,12 +593,14 @@ class Graph(object):
                 # Find all functions used in this list of nodes.
                 def get_used_funcs(nodes):
                     inputs = {}
-                    for subgraph in self.subgraphs():
-                        inputs.update(get_used_funcs(subgraph.nodes))
                     for node in nodes:
                         func_id = (node.domain, node.op)
                         if func_id in func_id_to_func:
                             inputs[func_id] = func_id_to_func[func_id]
+                        # Recurse into the subgraphs of this node so that functions
+                        # used only inside control flow branches are also found.
+                        for subgraph in node.subgraphs():
+                            inputs.update(get_used_funcs(subgraph.nodes))
                     return inputs
 
                 if isinstance(node_or_func, Node):
@@ -881,25 +886,27 @@ class Graph(object):
                 return
 
             final_type = inp_dtypes[0]
+            if final_type not in [
+                onnx.TensorProto.DataType.INT32,
+                onnx.TensorProto.DataType.INT64,
+            ]:
+                return
 
-            # Get list of output nodes that cast to int32 or int64
+            # All consumers of the outputs are known to be Cast nodes at this point.
             out_casts = [
                 out_node
                 for out_tensor in node.outputs
                 for out_node in out_tensor.outputs
-                if out_node.op == "Cast"
-                and out_node.attrs["to"]
-                in [onnx.TensorProto.DataType.INT32, onnx.TensorProto.DataType.INT64]
             ]
 
             # No cast node found on outputs, return early
             if not out_casts:
                 return
 
-            # Ensure that all output cast nodes are casting to the same type and that this
-            # matches the original type before the inputs were casted.
-            out_dtypes = [out_cast.attrs["to"] for out_cast in out_casts]
-            if len(set(out_dtypes)) != 1 or out_dtypes[0] != final_type:
+            # Every output cast must cast back to the original type before the inputs were
+            # casted. If any consumer casts to another type (e.g. FLOAT16), it still needs the
+            # floating point result, so the cast cannot be elided.
+            if any(out_cast.attrs["to"] != final_type for out_cast in out_casts):
                 return
 
             # If all checks passed, reconnect inputs/outputs to the consumers/producers
@@ -918,11 +925,17 @@ class Graph(object):
                         node.inputs[index] = cast.inputs[0]
 
             for index, out in enumerate(node.outputs):
-                for cast in out_casts:
-                    if cast.inputs[0] == out:
-                        out_tensor = cast.outputs[0]
-                        out_tensor.inputs.clear()  # Disconnect from Cast
-                        node.outputs[index] = out_tensor
+                casts = [cast for cast in out_casts if cast.inputs[0] == out]
+                if not casts:
+                    continue
+                # The first Cast's output becomes the output of this node. Any other Cast
+                # of the same tensor is rebound to that output; it now casts to the type its
+                # input already has, so its result is unchanged.
+                out_tensor = casts[0].outputs[0]
+                out_tensor.inputs.clear()  # Disconnect from Cast
+                node.outputs[index] = out_tensor
+                for cast in casts[1:]:
+                    cast.inputs[0] = out_tensor
 
         if fold_shapes:
             # Perform shape tensor cast elision prior to most other folding
@@ -1535,10 +1548,13 @@ class Graph(object):
             outputs=new_graph_outputs,
             name=copy.copy(self.name),
             doc_string=copy.copy(self.doc_string),
+            model_doc_string=copy.copy(self.model_doc_string),
             opset=copy.copy(self.opset),
             import_domains=self.import_domains,
             functions=copy.copy(self.functions),
             ir_version=self.ir_version,
+            producer_name=self.producer_name,
+            producer_version=self.producer_version,
         )
 
     def __str__(self):

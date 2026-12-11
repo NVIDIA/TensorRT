@@ -41,9 +41,11 @@ from onnx_models import (
 from onnx_graphsurgeon.exporters.onnx_exporter import (
     OnnxExporter,
     constant_to_onnx_tensor,
+    export_onnx,
 )
 from onnx_graphsurgeon.importers.onnx_importer import OnnxImporter
 from onnx_graphsurgeon.ir.function import Function
+from onnx_graphsurgeon.ir.graph import Graph
 from onnx_graphsurgeon.ir.node import Node
 from onnx_graphsurgeon.ir.tensor import Constant, LazyValues, Tensor, Variable
 
@@ -482,6 +484,24 @@ class TestOnnxExporter(object):
         if model.path != lstm_model().path:
             assert onnx_graph == exported_onnx_graph
 
+    @pytest.mark.parametrize(
+        "model", [ext_weights(), sparse_nnz_model()], ids=lambda model: str(model)
+    )
+    def test_export_graph_does_not_pass_initializers_to_make_graph(self, model):
+        # `onnx.helper.make_graph` adds initializers with `extend()`, which serializes each one and
+        # fails for tensors >2 GiB. Initializers must instead be copied in individually. See issue #4899.
+        graph = OnnxImporter.import_graph(model.load().graph)
+
+        with mock.patch.object(
+            onnx.helper, "make_graph", wraps=onnx.helper.make_graph
+        ) as make_graph:
+            onnx_graph = OnnxExporter.export_graph(graph)
+
+        _, kwargs = make_graph.call_args
+        assert not kwargs.get("initializer")
+        assert not kwargs.get("sparse_initializer")
+        assert onnx_graph == model.load().graph
+
     def test_export_fp4_tensor(self) -> None:
         """Test a tensor can be exported when using fp4."""
         name = "fp4_tensor"
@@ -520,3 +540,24 @@ class TestOnnxExporter(object):
         assert [a.name for a in attrs] == ["sparse_value"]
         assert attrs[0].type == onnx.AttributeProto.SPARSE_TENSOR
         assert attrs[0].sparse_tensor == sparse
+
+    @pytest.mark.parametrize(
+        "kwargs, expected",
+        [
+            ({}, ("graph_tool", "1.0")),
+            (
+                {"producer_name": "my_tool", "producer_version": "2.0"},
+                ("my_tool", "2.0"),
+            ),
+            ({"producer_name": "my_tool"}, ("my_tool", "1.0")),
+            ({"producer_version": "2.0"}, ("graph_tool", "2.0")),
+            ({"producer_name": "", "producer_version": ""}, ("", "")),
+        ],
+    )
+    def test_export_producer_fields(self, kwargs, expected) -> None:
+        """Explicit producer kwargs take precedence over the graph's fields."""
+        graph = Graph(producer_name="graph_tool", producer_version="1.0")
+
+        model = export_onnx(graph, **kwargs)
+
+        assert (model.producer_name, model.producer_version) == expected
