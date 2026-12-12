@@ -17,7 +17,7 @@
 
 import copy
 from collections import OrderedDict
-from typing import List, Union, Dict, Any
+from typing import List, Union, Dict, Any, Optional, Sequence
 
 import numpy as np
 import onnx
@@ -62,23 +62,28 @@ def decode_onnx_string(raw: bytes, attr_name: str) -> str:
 
 
 def get_onnx_tensor_shape(
-    onnx_tensor: Union[onnx.ValueInfoProto, onnx.TensorProto],
-) -> List[int]:
-    shape = None
-    if isinstance(onnx_tensor, onnx.TensorProto) or isinstance(
-        onnx_tensor, onnx.SparseTensorProto
-    ):
-        shape = onnx_tensor.dims
-    else:
-        if onnx_tensor.type.tensor_type.HasField("shape"):
-            shape = []
-            for dim in onnx_tensor.type.tensor_type.shape.dim:
-                if dim.HasField("dim_param"):
-                    shape.append(dim.dim_param)
-                elif dim.HasField("dim_value"):
-                    shape.append(dim.dim_value)
-                else:
-                    shape.append(None)
+    onnx_tensor: Union[onnx.ValueInfoProto, onnx.TensorProto, onnx.SparseTensorProto],
+) -> Optional[Sequence[Union[int, str, None]]]:
+    if isinstance(onnx_tensor, (onnx.TensorProto, onnx.SparseTensorProto)):
+        return onnx_tensor.dims
+
+    value_type = onnx_tensor.type
+    type_field = value_type.WhichOneof("value")
+    if type_field not in ("tensor_type", "sparse_tensor_type"):
+        return None
+
+    tensor_type = getattr(value_type, type_field)
+    if not tensor_type.HasField("shape"):
+        return None
+
+    shape = []
+    for dim in tensor_type.shape.dim:
+        if dim.HasField("dim_param"):
+            shape.append(dim.dim_param)
+        elif dim.HasField("dim_value"):
+            shape.append(dim.dim_value)
+        else:
+            shape.append(None)
     return shape
 
 
