@@ -153,6 +153,11 @@ class TestConstant(TensorBaseTests):
     def test_can_get_dtype(self):
         assert self.tensor.dtype == np.float64
 
+    def test_copy_as_variable_uses_dense_tensor_type(self):
+        variable = self.tensor.to_variable(dtype=np.float64, shape=(1, 3, 5, 5))
+
+        assert variable.copy().type == "tensor_type"
+
 
 @pytest.fixture
 def node_with_nested_subgraphs():
