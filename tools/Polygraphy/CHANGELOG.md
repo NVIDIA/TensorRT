@@ -14,6 +14,8 @@ Dates are in YYYY-MM-DD format.
   output files. Named runners are now added or replaced as documented.
 - Clarified the warning for runs with different iteration counts to show how many iterations
   the accuracy result covers.
+- Fixed `RunResults` and `IterationResult` equality treating results with missing runners or
+  outputs as equal.
 
 
 ## v0.53.9 (2026-11-16)
