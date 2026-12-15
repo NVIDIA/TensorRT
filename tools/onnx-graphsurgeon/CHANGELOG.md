@@ -9,6 +9,7 @@ Dates are in YYYY-MM-DD format.
 - Added `model_doc_string` field to `Graph` to forward the `doc_string` of the ONNX `ModelProto` during export.
 
 ### Fixed
+- Fixed `Graph.fold_constants(partitioning="basic")` raising `RecursionError` when inference fails in a partition. The partition is now left unfolded.
 - Fixed a `TypeError` when importing a model containing a local function with a `GRAPH`-typed attribute default value.
 - Fixed `RecursionError` in `Graph.toposort()` when the graph contains both a local function and a
   node with a subgraph (`If`/`Loop`/`Scan`). Also, functions used only inside the subgraphs of another
