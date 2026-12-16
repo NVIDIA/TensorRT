@@ -20,6 +20,7 @@ import pytest
 from polygraphy import util
 from polygraphy.comparator import (
     BaseCompareFunc,
+    Comparator,
     CosineSimilarityCompareFunc,
     IndicesCompareFunc,
     IterationResult,
@@ -27,6 +28,7 @@ from polygraphy.comparator import (
     OutputCompareResult,
     PerceptualMetricsCompareFunc,
     PsnrCompareFunc,
+    RunResults,
     SimpleCompareFunc,
     SnrCompareFunc,
 )
@@ -39,6 +41,27 @@ build_torch = lambda a, **kwargs: util.array.to_torch(np.array(a, **kwargs))
 
 @pytest.mark.parametrize("array_type", [np.array, build_torch], ids=["numpy", "torch"])
 class TestSimpleCompareFunc:
+    @pytest.mark.parametrize("dtype", [np.float32, np.float64])
+    def test_comparison_preserves_runner_outputs(self, array_type, dtype, tmp_path):
+        expected = array_type([0.0, 0.0, 1.0], dtype=dtype)
+        candidate = array_type([0.0, 0.0, 1.0], dtype=dtype)
+        reference = array_type([0.0, 0.0, 1.0], dtype=dtype)
+        runs = RunResults()
+        runs.add([{"out": candidate}], runner_name="candidate")
+        runs.add([{"out": reference}], runner_name="reference")
+        compare = SimpleCompareFunc(atol=0, rtol=0)
+
+        for _ in range(2):
+            assert Comparator.compare_accuracy(runs, compare_func=compare)
+            assert util.array.equal(candidate, expected)
+            assert util.array.equal(reference, expected)
+
+        path = tmp_path / "outputs.json"
+        runs.save(path)
+        loaded = RunResults.load(path)
+        for name in ("candidate", "reference"):
+            assert util.array.equal(loaded[name][0]["out"], expected)
+
     @pytest.mark.parametrize(
         "values0, values1, dtype, expected_max_absdiff, expected_max_reldiff",
         [
