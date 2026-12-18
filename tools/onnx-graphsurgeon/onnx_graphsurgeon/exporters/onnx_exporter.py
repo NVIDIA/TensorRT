@@ -268,12 +268,14 @@ class OnnxExporter(BaseExporter):
     @staticmethod
     def export_node(node: Node) -> onnx.NodeProto:
         # Cannot pass in attrs directly as make_node will change the order
+        node_kwargs = {"overload": node.overload} if node.overload else {}
         onnx_node = onnx.helper.make_node(
             node.op,
             inputs=[t.name for t in node.inputs],
             outputs=[t.name for t in node.outputs],
             name=node.name,
             domain=node.domain,
+            **node_kwargs,
         )
         onnx_node.attribute.extend(OnnxExporter.export_attributes(node.attrs))
         return onnx_node
@@ -318,6 +320,7 @@ class OnnxExporter(BaseExporter):
                 attribute_protos[attr_name] = default_val
         attribute_protos = OnnxExporter.export_attributes(attribute_protos)
 
+        func_kwargs = {"overload": func.overload} if func.overload else {}
         return onnx.helper.make_function(
             func.domain or "",
             func.name,
@@ -328,6 +331,7 @@ class OnnxExporter(BaseExporter):
             attributes=attributes,
             attribute_protos=attribute_protos,
             doc_string=func.doc_string,
+            **func_kwargs,
         )
 
     @staticmethod

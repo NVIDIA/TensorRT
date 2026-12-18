@@ -382,6 +382,7 @@ class OnnxImporter(BaseImporter):
             inputs=retrieve_node_inputs(),
             outputs=retrieve_node_outputs(),
             domain=onnx_node.domain if onnx_node.HasField("domain") else None,
+            overload=getattr(onnx_node, "overload", "") or None,
         )
 
     @staticmethod
@@ -433,6 +434,7 @@ class OnnxImporter(BaseImporter):
             opset=opset,
             import_domains=import_domains,
             attrs=attributes,
+            overload=getattr(onnx_function, "overload", ""),
         )
 
     @staticmethod
@@ -578,15 +580,18 @@ def import_onnx(onnx_model: "onnx.ModelProto") -> Graph:
         for onnx_function in onnx_model.functions
     ]
 
-    # Functions are identified by their name and domain.
-    # Make sure that no two Functions share the same name and domain.
-    function_unqiue_ids = set()
+    # Functions are identified by their name, domain, and overload.
+    # Make sure that no two Functions share the same unique identifier.
+    function_unique_ids = set()
     for func in functions:
         unique_id = func.unique_id
-        if unique_id in function_unqiue_ids:
+        if unique_id in function_unique_ids:
             msg = "Model contains duplicate function definitions with "
-            msg += f'name="{func.name}" and domain="{func.domain}"'
+            msg += f'name="{func.name}", domain="{func.domain}"'
+            if func.overload:
+                msg += f', and overload="{func.overload}"'
             G_LOGGER.warning(msg)
+        function_unique_ids.add(unique_id)
 
     return OnnxImporter.import_graph(
         onnx_model.graph,

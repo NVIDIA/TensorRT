@@ -291,6 +291,48 @@ class TestOnnxImporter(object):
         assert body.name == "subgraph"
         assert [node.op for node in body.nodes] == ["Identity"]
 
+    def test_import_function_and_node_overload(self):
+        onnx_func = onnx.helper.make_function(
+            "example.local",
+            "Unary",
+            ["x"],
+            ["y"],
+            [onnx.helper.make_node("Identity", ["x"], ["y"])],
+            [onnx.helper.make_operatorsetid("", 18)],
+            overload="positive",
+        )
+        func = OnnxImporter.import_function(onnx_func)
+        assert func.overload == "positive"
+        assert func.unique_id == ("example.local", "Unary", "positive")
+
+        onnx_func_no_overload = onnx.helper.make_function(
+            "example.local",
+            "Unary",
+            ["x"],
+            ["y"],
+            [onnx.helper.make_node("Identity", ["x"], ["y"])],
+            [onnx.helper.make_operatorsetid("", 18)],
+        )
+        func_no_overload = OnnxImporter.import_function(onnx_func_no_overload)
+        assert func_no_overload.overload == ""
+        assert func_no_overload.unique_id == ("example.local", "Unary", "")
+
+        onnx_node = onnx.helper.make_node(
+            "Unary", ["x"], ["y"], domain="example.local", overload="positive"
+        )
+        node = OnnxImporter.import_node(
+            onnx_node, OrderedDict(), OrderedDict(), 18, None
+        )
+        assert node.overload == "positive"
+
+        onnx_node_no_overload = onnx.helper.make_node(
+            "Unary", ["x"], ["y"], domain="example.local"
+        )
+        node_no_overload = OnnxImporter.import_node(
+            onnx_node_no_overload, OrderedDict(), OrderedDict(), 18, None
+        )
+        assert node_no_overload.overload is None
+
     @pytest.mark.parametrize(
         "model",
         [
