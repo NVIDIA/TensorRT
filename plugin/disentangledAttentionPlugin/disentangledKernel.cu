@@ -125,6 +125,12 @@ __global__ void GatherAddGatherTransposeAddMul_fused(TDataType const* data0, TDa
 #pragma unroll
     for (c = 0, ty = 0; c < tTileSize / tBlockDimY; c++, ty += tBlockDimY)
     {
+        // The grid is rounded up to whole tiles: skip the rows and columns past the sequence length. The tile entries
+        // they would fill are only read by output elements that are skipped below.
+        if (j + ty >= dimData2.y || k >= dimResult.y)
+        {
+            continue;
+        }
 #if kDISENTANGLED_VERSION == 1
         // relative position -- version 1
         if (k - (j + ty) >= span)
@@ -172,6 +178,11 @@ __global__ void GatherAddGatherTransposeAddMul_fused(TDataType const* data0, TDa
 #pragma unroll
     for (c = 0, ty = 0; c < tTileSize / tBlockDimY; c++, ty += tBlockDimY)
     {
+        // Skip the output elements past the sequence length (partial tiles).
+        if (j + ty >= dimResult.y || k >= dimResult.z)
+        {
+            continue;
+        }
 #if kDISENTANGLED_VERSION == 1
         // relative position -- version 1
         // for non-transposed matrix 1, just fetch element at the transposed location & add to the result)
