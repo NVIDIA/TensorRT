@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<!--
+  SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+  SPDX-License-Identifier: Apache-2.0
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+  http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+-->
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PerfView</title>
+    <link rel="stylesheet" href="/static/depends/element-ui.css">
+    <link rel="icon" href="/static/favicon.jpg" sizes="32x32" />
+    <style>
+        html{scroll-behavior: smooth;}
+        body{margin: 0; background: #f5f7fa; font-family: Helvetica, Arial, sans-serif; color: #303133;}
+        /* Full-screen page sections with snap-to-page scrolling (kept off on
+           small screens where a section may not fit in one viewport). */
+        @media (min-width: 900px) and (min-height: 640px){
+            html{scroll-snap-type: y mandatory;}
+        }
+        .page{min-height: 100vh; box-sizing: border-box; scroll-snap-align: start;
+              display: flex; align-items: center; justify-content: center;
+              position: relative; padding: 70px 24px; overflow: hidden;}
+
+        /* Staggered reveal when a page scrolls into view. */
+        .reveal{opacity: 0; transform: translateY(46px);
+                transition: opacity .9s cubic-bezier(.2,.6,.2,1), transform .9s cubic-bezier(.2,.6,.2,1);}
+        .page.visible .reveal{opacity: 1; transform: none;}
+        .d1{transition-delay: .1s;} .d2{transition-delay: .22s;} .d3{transition-delay: .34s;}
+        .d4{transition-delay: .46s;} .d5{transition-delay: .58s;}
+
+        /* Page dots navigation. */
+        .dots{position: fixed; right: 28px; top: 50%; transform: translateY(-50%); z-index: 10;
+              display: flex; flex-direction: column; gap: 16px;}
+        .dots a{width: 10px; height: 10px; border-radius: 50%; background: rgba(144, 147, 153, .45);
+                cursor: pointer; transition: background .3s, transform .3s;}
+        .dots a:hover{background: #409EFF;}
+        .dots a.active{background: #409EFF; transform: scale(1.4);}
+        .dots.on-dark a{background: rgba(255,255,255,.35);}
+        .dots.on-dark a:hover, .dots.on-dark a.active{background: #fff;}
+
+        /* ---------- Page 1 — hero: a computation graph is the product, so it is the backdrop. ---------- */
+        .hero{color: #fff; text-align: center;
+              background: linear-gradient(160deg, #0c1a33 0%, #16305c 55%, #1f4fa8 100%);}
+        .hero-net{position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;}
+        .net-a{animation: float-a 14s ease-in-out infinite;}
+        .net-b{animation: float-b 18s ease-in-out infinite;}
+        @keyframes float-a{0%,100%{transform: translateY(0)} 50%{transform: translateY(-16px)}}
+        @keyframes float-b{0%,100%{transform: translateY(0)} 50%{transform: translateY(14px)}}
+        .hero-inner{position: relative; max-width: 940px; margin: 0 auto;}
+        .eyebrow{display: inline-flex; align-items: center; gap: 14px; font-size: 12px; letter-spacing: 5px;
+                 color: rgba(255,255,255,.6); text-transform: uppercase; margin-bottom: 26px;}
+        .eyebrow::before, .eyebrow::after{content: ''; width: 44px; height: 1px; background: rgba(255,255,255,.35);}
+        .hero h1{font-size: 84px; font-weight: 700; letter-spacing: 2px; margin: 0 0 18px 0;
+                 background: linear-gradient(180deg, #ffffff 30%, #a8cdff 100%);
+                 -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;}
+        .hero .tagline{font-size: 23px; color: rgba(255,255,255,.94); margin: 0 0 18px 0; font-weight: 300;}
+        .hero .subline{font-size: 14px; color: rgba(255,255,255,.62); margin: 0 auto; max-width: 620px; line-height: 1.9;}
+        .hero-actions{margin-top: 54px;}
+        .hero-btn{display: inline-block; text-decoration: none; font-size: 16px; font-weight: 600;
+                  border-radius: 8px; padding: 16px 42px; margin: 0 10px;
+                  transition: transform .2s, box-shadow .2s, background .2s;}
+        .hero-btn-solid{background: #fff; color: #16305c;}
+        .hero-btn-solid:hover{transform: translateY(-2px); box-shadow: 0 12px 30px rgba(0,0,0,.35);}
+        .hero-btn-ghost{border: 1px solid rgba(255,255,255,.55); color: #fff; background: rgba(255,255,255,.06);}
+        .hero-btn-ghost:hover{background: rgba(255,255,255,.16); transform: translateY(-2px);}
+        .hero-guide{display: inline-block; margin-top: 38px; font-size: 13px; color: rgba(255,255,255,.7);
+                    text-decoration: none; border-bottom: 1px solid rgba(255,255,255,.3); padding-bottom: 2px;}
+        .hero-guide:hover{color: #fff; border-bottom-color: rgba(255,255,255,.8);}
+        .scroll-hint{position: absolute; left: 50%; bottom: 30px; transform: translateX(-50%);
+                     color: rgba(255,255,255,.55); font-size: 26px; text-decoration: none;
+                     animation: bounce 2.2s ease-in-out infinite;}
+        .scroll-hint:hover{color: #fff;}
+        @keyframes bounce{0%,100%{transform: translate(-50%, 0)} 50%{transform: translate(-50%, 10px)}}
+
+        .inner{max-width: 1060px; margin: 0 auto; padding: 0 24px; width: 100%;}
+        .section-title{text-align: center; font-size: 30px; font-weight: 600; color: #303133; margin: 0 0 10px 0;}
+        .section-sub{text-align: center; font-size: 14px; color: #909399; margin: 0 0 64px 0;}
+
+        /* ---------- Page 2 — capabilities: plain information, deliberately not interactive. ---------- */
+        .features-band{background: #fff;}
+        .feature-grid{display: grid; grid-template-columns: 1fr 1fr; gap: 52px 90px;}
+        .feature-item{display: flex; gap: 18px; text-align: left;}
+        .feature-icon{flex: none; width: 46px; height: 46px; border-radius: 10px; background: #ecf5ff;
+                      color: #409EFF; display: flex; align-items: center; justify-content: center; font-size: 22px;}
+        .feature-item h3{font-size: 16px; font-weight: 600; margin: 2px 0 8px 0; color: #303133;}
+        .feature-item p{font-size: 13px; color: #909399; margin: 0; line-height: 1.8;}
+
+        /* ---------- Page 3 — workflow: three numbered steps. ---------- */
+        .step-grid{display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 72px;}
+        .step{text-align: left; position: relative; padding-top: 8px;}
+        .step-num{font-size: 64px; font-weight: 700; color: #dbe7f8; line-height: 1; margin-bottom: 16px;
+                  font-family: Consolas, Menlo, monospace;}
+        .step h3{font-size: 16px; font-weight: 600; margin: 0 0 8px 0; color: #303133;}
+        .step p{font-size: 13px; color: #909399; margin: 0; line-height: 1.8;}
+        .step p code{font-family: Consolas, Menlo, monospace; font-size: 12px; background: #eef2f8;
+                     border-radius: 3px; padding: 1px 5px; color: #476582;}
+
+        /* ---------- Page 4 — install + documentation + footer. ---------- */
+        .help-band{background: #fff;}
+        .panel{background: #fafbfc; border: 1px solid #ebeef5; border-radius: 10px; padding: 26px 28px; margin-bottom: 64px;}
+        .panel h2{font-size: 16px; font-weight: 600; margin: 0 0 14px 0; color: #303133;}
+        .panel h2 i{color: #409EFF; margin-right: 6px;}
+        .install-line{display: flex; gap: 10px;}
+        .install-line input{flex: 1; border: 1px solid #dcdfe6; border-radius: 4px; padding: 9px 12px;
+                            font-size: 13px; color: #606266; background: #fff; outline: none;
+                            font-family: Consolas, Menlo, monospace;}
+        .install-line input:focus{border-color: #409EFF;}
+        .install-line button{border: 1px solid #409EFF; background: #409EFF; color: #fff; border-radius: 4px;
+                             padding: 9px 18px; font-size: 13px; cursor: pointer; transition: background .2s;}
+        .install-line button:hover{background: #66b1ff; border-color: #66b1ff;}
+        .help-grid{display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 28px;}
+        .help-card{display: block; text-decoration: none; background: #fff; border: 1px solid #ebeef5;
+                   border-radius: 10px; padding: 34px 30px; transition: border-color .2s, box-shadow .2s, transform .2s;}
+        .help-card:hover{border-color: #409EFF; box-shadow: 0 8px 20px rgba(64, 158, 255, .14); transform: translateY(-2px);}
+        .help-card h3{font-size: 16px; font-weight: 600; color: #303133; margin: 0 0 10px 0;}
+        .help-card h3 i{color: #409EFF; margin-right: 8px;}
+        .help-card p{font-size: 13px; color: #909399; margin: 0 0 14px 0; line-height: 1.7;}
+        .help-card span{font-size: 13px; color: #409EFF;}
+        .footer{text-align: center; color: #c0c4cc; font-size: 12px; margin-top: 76px;}
+
+        .hide-view-when-page-is-not-perfview-nvidia-com{display: none;}
+        @media (max-width: 900px){
+            .hero h1{font-size: 46px;}
+            .hero .tagline{font-size: 17px;}
+            .feature-grid, .step-grid, .help-grid{grid-template-columns: 1fr;}
+            .dots{display: none;}
+        }
+    </style>
+</head>
+<body>
+    <nav class="dots on-dark" id="page-dots" aria-hidden="true"></nav>
+
+    <section class="page hero" id="page-0">
+        <!-- Decorative computation-graph backdrop (two layers drift for depth). -->
+        <svg class="hero-net" viewBox="0 0 1440 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+            <g class="net-a" stroke="#ffffff" stroke-opacity="0.10" fill="none">
+                <path d="M120 640 L260 520 L410 560 L520 430 L700 470"/>
+                <path d="M260 520 L340 380 L520 430"/>
+                <path d="M340 380 L470 260 L640 300 L700 470"/>
+                <path d="M640 300 L820 240"/>
+                <g fill="#ffffff" fill-opacity="0.16" stroke="none">
+                    <circle cx="120" cy="640" r="5"/><circle cx="260" cy="520" r="7"/>
+                    <circle cx="410" cy="560" r="4"/><circle cx="520" cy="430" r="6"/>
+                    <circle cx="340" cy="380" r="5"/><circle cx="470" cy="260" r="4"/>
+                    <circle cx="640" cy="300" r="6"/><circle cx="700" cy="470" r="5"/>
+                    <circle cx="820" cy="240" r="4"/>
+                </g>
+            </g>
+            <g class="net-b" stroke="#ffffff" stroke-opacity="0.08" fill="none">
+                <path d="M1330 180 L1180 300 L1240 460 L1080 540 L900 500"/>
+                <path d="M1180 300 L1020 320 L900 500"/>
+                <path d="M1020 320 L980 180 L840 120"/>
+                <path d="M1240 460 L1360 560"/>
+                <g fill="#ffffff" fill-opacity="0.13" stroke="none">
+                    <circle cx="1330" cy="180" r="5"/><circle cx="1180" cy="300" r="7"/>
+                    <circle cx="1240" cy="460" r="5"/><circle cx="1080" cy="540" r="6"/>
+                    <circle cx="900" cy="500" r="4"/><circle cx="1020" cy="320" r="5"/>
+                    <circle cx="980" cy="180" r="4"/><circle cx="840" cy="120" r="5"/>
+                    <circle cx="1360" cy="560" r="4"/>
+                </g>
+            </g>
+        </svg>
+        <div class="hero-inner">
+            <div class="eyebrow reveal">Model Performance Analysis</div>
+            <h1 class="reveal d1">PerfView</h1>
+            <p class="tagline reveal d2">See exactly where your ONNX models and TensorRT engines spend their time</p>
+            <p class="subline reveal d3">Interactive graph visualization, per-layer profiling, A/B run comparison,
+               TensorRT engine exploration, remote-board profiling and LLM-powered analysis &amp;
+               optimization agents — all in the browser.</p>
+            <div class="hero-actions reveal d4">
+                <a class="hero-btn hero-btn-solid" href="/create">Create New View</a>
+                <a class="hero-btn hero-btn-ghost" href="/views">Browse Views</a>
+            </div>
+            <br>
+            <a class="hero-guide reveal d5" href="/help#quick-start">New here? Read the quick start guide →</a>
+        </div>
+        <a class="scroll-hint" href="#page-1" aria-label="Scroll down"><i class="el-icon-arrow-down"></i></a>
+    </section>
+
+    <section class="page features-band" id="page-1">
+        <div class="inner">
+            <h2 class="section-title reveal">Built for serious performance work</h2>
+            <p class="section-sub reveal d1">Everything you need to understand, compare and improve model latency</p>
+            <div class="feature-grid">
+                <div class="feature-item reveal d1">
+                    <div class="feature-icon"><i class="el-icon-share"></i></div>
+                    <div>
+                        <h3>Interactive model graph</h3>
+                        <p>Pan and zoom through graphs with thousands of nodes, search by name or type,
+                           select subgraphs and export them as standalone ONNX models or Python code.</p>
+                    </div>
+                </div>
+                <div class="feature-item reveal d2">
+                    <div class="feature-icon"><i class="el-icon-data-line"></i></div>
+                    <div>
+                        <h3>Per-layer profiling</h3>
+                        <p>trtexec layer information and timing are overlaid directly on the graph, so the
+                           hot layers, precisions and kernel choices are visible at a glance.</p>
+                    </div>
+                </div>
+                <div class="feature-item reveal d3">
+                    <div class="feature-icon"><i class="el-icon-copy-document"></i></div>
+                    <div>
+                        <h3>A/B run comparison</h3>
+                        <p>Attach two profiles to one view and compare them layer by layer with a kernel
+                           match report — ideal for TensorRT version upgrades and optimization work.</p>
+                    </div>
+                </div>
+                <div class="feature-item reveal d4">
+                    <div class="feature-icon"><i class="el-icon-monitor"></i></div>
+                    <div>
+                        <h3>Remote-board profiling</h3>
+                        <p>Run the trtexec profiling pipeline on a remote device over SSH straight from
+                           the view — edit the subgraph code, launch, and the results come back as
+                           profile files you can open in place.</p>
+                    </div>
+                </div>
+                <div class="feature-item reveal d5">
+                    <div class="feature-icon"><i class="el-icon-chat-dot-round"></i></div>
+                    <div>
+                        <h3>Chat Agent</h3>
+                        <p>An LLM assistant living inside the viewer: it searches and selects nodes,
+                           computes custom statistics, draws live charts, runs python against the model,
+                           launches profiling runs and links every answer back to the graph.</p>
+                    </div>
+                </div>
+                <div class="feature-item reveal d5">
+                    <div class="feature-icon"><i class="el-icon-magic-stick"></i></div>
+                    <div>
+                        <h3>Perf Agent</h3>
+                        <p>An autonomous optimization agent that runs on your board: it profiles the
+                           selected subgraph, tries rewrites and plugins, and publishes every experiment
+                           back to PerfView as comparable views — launched from one dialog.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="page" id="page-2">
+        <div class="inner">
+            <h2 class="section-title reveal">How it works</h2>
+            <p class="section-sub reveal d1">From model file to insight in three steps</p>
+            <div class="step-grid">
+                <div class="step reveal d1">
+                    <div class="step-num">01</div>
+                    <h3>Upload</h3>
+                    <p>Drop in your <code>.onnx</code> model, plus trtexec exports or just the build log —
+                       PerfView generates the profiling files from it.</p>
+                </div>
+                <div class="step reveal d2">
+                    <div class="step-num">02</div>
+                    <h3>Analyze</h3>
+                    <p>Explore the interactive graph with latency, precision and kernel details on every
+                       node, drill into the slowest paths — or just ask the Chat Agent to do it for you.</p>
+                </div>
+                <div class="step reveal d3">
+                    <div class="step-num">03</div>
+                    <h3>Compare &amp; share</h3>
+                    <p>A/B two runs, hand the slow subgraph to the Perf Agent to optimize on a real
+                       board, file issues on specific nodes and share it all as a single URL.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="page help-band" id="page-3">
+        <div class="inner">
+            <h2 class="section-title reveal">Help Documentation</h2>
+            <p class="section-sub reveal d1">Guides and answers, one click away</p>
+            <div class="panel reveal d1" id="installation-plane">
+                <h2><i class="el-icon-download"></i>Install the CLI</h2>
+                <div class="install-line">
+                    <input type="text" readonly value="" id="instruction-input" />
+                    <button id="copy-install-instruction">Copy</button>
+                </div>
+            </div>
+            <div class="help-grid">
+                <a class="help-card reveal d2" href="/help#quick-start">
+                    <h3><i class="el-icon-guide"></i>Quick Start</h3>
+                    <p>Create your first view from the browser or the command line in a few minutes</p>
+                    <span>View Details →</span>
+                </a>
+                <a class="help-card reveal d3" href="/help#best-practices">
+                    <h3><i class="el-icon-star-off"></i>Best Practices</h3>
+                    <p>Export the right trtexec data, organize views with folders and fork instead of re-uploading</p>
+                    <span>View Details →</span>
+                </a>
+                <a class="help-card reveal d4" href="/help#faq">
+                    <h3><i class="el-icon-question"></i>FAQ</h3>
+                    <p>Required files, stale browser cache, empty Trex graphs, deletion behavior and more</p>
+                    <span>View Details →</span>
+                </a>
+            </div>
+            <div class="footer reveal d5">PerfView · ONNX &amp; TensorRT performance analysis</div>
+        </div>
+    </section>
+
+    <script>
+        const pages = Array.from(document.querySelectorAll(".page"));
+        const dots_nav = document.getElementById("page-dots");
+
+        // Build one navigation dot per page section.
+        pages.forEach((page, index) => {
+            const dot = document.createElement("a");
+            dot.addEventListener("click", () => page.scrollIntoView({behavior: "smooth"}));
+            if (index === 0) dot.classList.add("active");
+            dots_nav.appendChild(dot);
+        });
+        const dots = Array.from(dots_nav.children);
+
+        /**
+         * Mark the given page index as active in the dots navigation and
+         * switch the dots to their on-dark palette while the hero is active.
+         * @param {number} index - Index of the page section currently in view.
+         */
+        function set_active_page(index){
+            dots.forEach((dot, i) => dot.classList.toggle("active", i === index));
+            dots_nav.classList.toggle("on-dark", index === 0);
+        }
+
+        // Reveal a page's content (once) and track the active page while
+        // scrolling. Without IntersectionObserver everything shows at once so
+        // the content never stays stuck in its hidden pre-reveal state.
+        if (typeof IntersectionObserver === "undefined") {
+            pages.forEach(page => page.classList.add("visible"));
+        } else {
+            const reveal_observer = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) entry.target.classList.add("visible");
+                });
+            }, {threshold: 0.25});
+            const active_observer = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) set_active_page(pages.indexOf(entry.target));
+                });
+            }, {threshold: 0.55});
+            pages.forEach(page => { reveal_observer.observe(page); active_observer.observe(page); });
+        }
+
+        const location_href = location.href.endsWith("/") ? location.href.substring(0, location.href.length - 1) : location.href;
+        const install_instruction = "pip install perfview -U -i " + location_href + "/simple --trusted-host " + location.hostname;
+        const btn_copy_install_instruction = document.getElementById("copy-install-instruction");
+        document.getElementById("instruction-input").value = install_instruction;
+
+        if(location_href != "http://perfview.nvidia.com"){
+            document.getElementById("installation-plane").classList.add("hide-view-when-page-is-not-perfview-nvidia-com")
+        }
+
+        /**
+         * Copy the pip install instruction to the clipboard and flash the
+         * button label to "Copied" for 1.5s as feedback.
+         */
+        function copy_install_instruction_click(){
+            const handler = (event)=>{
+                event.clipboardData.setData("text/plain", install_instruction);
+                event.preventDefault();
+                document.removeEventListener('copy', handler, true);
+            };
+            document.addEventListener('copy', handler, true);
+            document.execCommand('copy');
+
+            btn_copy_install_instruction.textContent = "Copied";
+            setTimeout(() => btn_copy_install_instruction.textContent='Copy', 1500);
+        };
+        btn_copy_install_instruction.addEventListener("click", copy_install_instruction_click);
+    </script>
+</body>
+</html>

@@ -1,0 +1,188 @@
+/*
+ * SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+--- plugin description [plain text] ---
+A variant plugin implementation of LayerNormalization:
+[input0] given x is an activation tensor of shape (..., C)
+[input1 initializer] given gamma is an initializer vector of shape (C), dtype is float32_t.
+[input2 initializer] given beta is an initializer vector of shape (C), dtype is float32_t.
+[input3 initializer] given basis is an initializer vector of shape (N), dtype is float32_t.
+[attr] given eps is a scalar attribute of type float32_t
+[attr] given N is a scalar attribute of type int64_t
+[output0] output y is a tensor of shape (..., N x C)
+
+The major function of this plugin is to compute the following equation:
+For i from 1 to N:
+    y[..., i * C:(i + 1) * C] = ((x - mean(x)) / sqrt(var(x) + eps)) * gamma + beta + basis[i]
+
+--- plugin definitions [python code] ---
+num_outputs = 1
+plugin_name = "RepeatedLayerNormalization"
+attributes = [
+    {"name": "eps", "type": "float32_t", "is_vector": False},
+    {"name": "N", "type": "int32_t", "is_vector": False},
+    {"name": "C", "type": "int32_t", "is_vector": False},
+]
+
+--- include headers [c++ code] ---
+// #include <stdlib.h>
+// #include <cutlass/gemm/device/gemm.h>    // cutlass and cute are already in the building environment.
+// #include <cute/container/array.hpp>
+
+--- global definitions [c++ code] ---
+// add global definitions here
+
+--- plugin member variables [c++ code] ---
+// add plugin member variables declaration here
+
+--- fn::getOutputShapes [c++ code] ---
+outputs[0].nbDims = inputs[0].nbDims;
+for(int i = 0; i < inputs[0].nbDims; ++i) {
+    if(i == inputs[0].nbDims - 1) { // last dimension is N x C
+        outputs[0].d[i] = exprBuilder.operation(nvinfer1::DimensionOperation::kPROD, *inputs[0].d[i], *exprBuilder.constant(attributes_.N));
+    } else {
+        outputs[0].d[i] = inputs[0].d[i];
+    }
+}
+return 0;
+
+--- fn::supportsFormatCombination [c++ code] ---
+bool support_list[] = {
+    (inOut[0].desc.type == DataType::kHALF || inOut[0].desc.type == DataType::kFLOAT) && inOut[0].desc.format == TensorFormat::kLINEAR,
+    (inOut[1].desc.type == inOut[0].desc.type) && inOut[1].desc.format == TensorFormat::kLINEAR,
+    (inOut[2].desc.type == inOut[0].desc.type) && inOut[2].desc.format == TensorFormat::kLINEAR,
+    (inOut[3].desc.type == inOut[0].desc.type) && inOut[3].desc.format == TensorFormat::kLINEAR,
+    (inOut[4].desc.type == inOut[0].desc.type) && inOut[4].desc.format == TensorFormat::kLINEAR
+};
+auto end = support_list + pos + 1;
+return std::all_of(support_list, end, [](bool match) { return match; });
+
+--- fn::getWorkspaceSize [c++ code] ---
+return 0;  // no workspace is needed
+
+--- fn::onShapeChange [c++ code] ---
+return 0;  // no implementation is needed
+
+--- fn::configurePlugin [c++ code] ---
+return 0;  // no implementation is needed
+
+--- fn::getOutputDataTypes [c++ code] ---
+outputTypes[0] = inputTypes[0];
+return 0;
+
+--- enqueue CUDA kernels [cuda code] ---
+
+template<typename scalar_t>
+static __global__ void repeated_layer_normalization_kernel(
+    const scalar_t* x,
+    const scalar_t* gamma,
+    const scalar_t* beta,
+    const scalar_t* basis,
+    scalar_t* y,
+    int32_t num_rows,
+    int32_t N,
+    int32_t C,
+    float32_t eps
+){
+    __shared__ float sum_buffer[128];
+    __shared__ float sq_sum_buffer[128];
+
+    int row = blockIdx.y * blockDim.y + threadIdx.y;
+    int lane = threadIdx.x;
+    int local_offset = threadIdx.y * blockDim.x + lane;
+    bool valid_row = row < num_rows;
+
+    float sum = 0.0f;
+    float sq_sum = 0.0f;
+    const scalar_t* x_row = valid_row ? x + row * C : x;
+
+    if (valid_row) {
+        for (int c = lane; c < C; c += blockDim.x) {
+            float value = scalar_to_float(x_row[c]);
+            sum += value;
+            sq_sum += value * value;
+        }
+    }
+
+    sum_buffer[local_offset] = sum;
+    sq_sum_buffer[local_offset] = sq_sum;
+    __syncthreads();
+
+    for (int stride = blockDim.x / 2; stride > 0; stride >>= 1) {
+        if (lane < stride) {
+            int peer_offset = local_offset + stride;
+            sum_buffer[local_offset] += sum_buffer[peer_offset];
+            sq_sum_buffer[local_offset] += sq_sum_buffer[peer_offset];
+        }
+        __syncthreads();
+    }
+
+    float mean = sum_buffer[threadIdx.y * blockDim.x] / C;
+    float variance = fmaxf(sq_sum_buffer[threadIdx.y * blockDim.x] / C - mean * mean, 0.0f);
+    float inv_std = rsqrtf(variance + eps);
+
+    if (valid_row) {
+        scalar_t* y_row = y + row * N * C;
+        for (int n = 0; n < N; ++n) {
+            float basis_value = scalar_to_float(basis[n]);
+            for (int c = lane; c < C; c += blockDim.x) {
+                float normalized = (scalar_to_float(x_row[c]) - mean) * inv_std;
+                float output = normalized * scalar_to_float(gamma[c]) + scalar_to_float(beta[c]) + basis_value;
+                y_row[n * C + c] = float_to_scalar<scalar_t>(output);
+            }
+        }
+    }
+}
+
+--- fn::enqueue [c++ code] ---
+size_t input0_volume_exclude_C = 1;
+for(int i = 0; i < inputDesc[0].dims.nbDims - 1; ++i) {
+    input0_volume_exclude_C *= inputDesc[0].dims.d[i];
+}
+
+size_t N = attributes_.N;
+size_t C = attributes_.C;
+float32_t eps = attributes_.eps;
+
+dim3 block(32, 4);
+dim3 grid(1, divup(input0_volume_exclude_C, block.y));
+
+if(inputDesc[0].type == DataType::kHALF) {
+    repeated_layer_normalization_kernel<half><<<grid, block, 0, stream>>>(
+        static_cast<const half*>(inputs[0]),
+        static_cast<const half*>(inputs[1]),
+        static_cast<const half*>(inputs[2]),
+        static_cast<const half*>(inputs[3]),
+        static_cast<half*>(outputs[0]),
+        input0_volume_exclude_C, N, C, eps
+    );
+} else if(inputDesc[0].type == DataType::kFLOAT) {
+    repeated_layer_normalization_kernel<float><<<grid, block, 0, stream>>>(
+        static_cast<const float*>(inputs[0]),
+        static_cast<const float*>(inputs[1]),
+        static_cast<const float*>(inputs[2]),
+        static_cast<const float*>(inputs[3]),
+        static_cast<float*>(outputs[0]),
+        input0_volume_exclude_C, N, C, eps
+    );
+} else {
+    PLUGIN_ASSERT(false, "Unsupported data type");
+}
+return 0;
+
+--- fn::deconstruction [c++ code] ---
+// add deconstruction code here to free the memory you previously used.

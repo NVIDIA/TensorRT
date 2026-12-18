@@ -1,0 +1,11 @@
+fastapi[standard]==0.135.3
+aiofiles==24.1.0
+onnx==1.22.0
+requests==2.33.0
+sqlalchemy==2.0.30
+pymysql==1.1.1
+graphviz==0.20.3
+ml_dtypes==0.5.4
+psutil==7.2.2
+python-multipart==0.0.30
+pandas==3.0.0

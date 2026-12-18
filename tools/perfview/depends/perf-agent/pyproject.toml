@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "perf-agent"
+description = "LLM-driven ONNX/TensorRT inference performance optimization agent"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE", "THIRD-PARTY-NOTICES.md"]
+requires-python = ">=3.10"
+dynamic = ["version"]
+dependencies = [
+    "onnx>=1.16",
+    "onnxruntime>=1.18",
+    "numpy>=1.24",
+    "ml-dtypes>=0.3",
+    "httpx>=0.27",
+    "rich>=13.0",
+    "jinja2>=3.1",
+    "fastapi>=0.110",
+    "pydantic>=2.0",
+    "uvicorn>=0.29",
+    "websockets>=12.0",
+    "prompt-toolkit>=3.0",
+    "partial-json-parser>=0.2",
+    "requests>=2.32.5",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7.4"]
+
+[project.scripts]
+perf-agent = "perf_agent.cli:main"
+perf-capability-server = "perf_agent.capability_server:main"
+
+[tool.setuptools]
+packages = ["perf_agent", "functions"]
+
+[tool.setuptools.dynamic]
+version = { attr = "perf_agent.__version__" }
