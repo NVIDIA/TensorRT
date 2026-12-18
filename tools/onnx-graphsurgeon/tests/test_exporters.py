@@ -23,6 +23,7 @@ from unittest import mock
 import ml_dtypes
 import numpy as np
 import onnx
+import onnx.inliner
 import onnx.numpy_helper
 import pytest
 from numpy.typing import DTypeLike, NDArray
@@ -43,7 +44,9 @@ from onnx_graphsurgeon.exporters.onnx_exporter import (
     constant_to_onnx_tensor,
     export_onnx,
 )
-from onnx_graphsurgeon.importers.onnx_importer import OnnxImporter
+import onnxruntime as ort
+
+from onnx_graphsurgeon.importers.onnx_importer import OnnxImporter, import_onnx
 from onnx_graphsurgeon.ir.function import Function
 from onnx_graphsurgeon.ir.graph import Graph
 from onnx_graphsurgeon.ir.node import Node
@@ -536,3 +539,133 @@ class TestOnnxExporter(object):
         model = export_onnx(graph, **kwargs)
 
         assert (model.producer_name, model.producer_version) == expected
+
+    def test_export_function_and_node_overload(self) -> None:
+        x = Variable("x", dtype=np.float32)
+        y = Variable("y", dtype=np.float32)
+        func = Function(
+            "Unary",
+            domain="example.local",
+            nodes=[Node("Identity", inputs=[x], outputs=[y])],
+            inputs=[x],
+            outputs=[y],
+            opset=18,
+            overload="positive",
+        )
+        onnx_func = OnnxExporter.export_function(func)
+        assert onnx_func.overload == "positive"
+
+        func_no_overload = Function(
+            "Unary",
+            domain="example.local",
+            nodes=[Node("Identity", inputs=[x], outputs=[y])],
+            inputs=[x],
+            outputs=[y],
+            opset=18,
+        )
+        onnx_func_no_overload = OnnxExporter.export_function(func_no_overload)
+        assert not onnx_func_no_overload.HasField("overload")
+        assert onnx_func_no_overload.overload == ""
+
+        node = Node(
+            "Unary",
+            inputs=[x],
+            outputs=[y],
+            domain="example.local",
+            overload="positive",
+        )
+        onnx_node = OnnxExporter.export_node(node)
+        assert onnx_node.overload == "positive"
+
+        node_no_overload = Node(
+            "Unary", inputs=[x], outputs=[y], domain="example.local"
+        )
+        onnx_node_no_overload = OnnxExporter.export_node(node_no_overload)
+        assert not onnx_node_no_overload.HasField("overload")
+        assert onnx_node_no_overload.overload == ""
+
+    def test_roundtrip_overloaded_local_functions(self) -> None:
+        domain = "example.local"
+        opsets = [
+            onnx.helper.make_opsetid("", 18),
+            onnx.helper.make_opsetid(domain, 1),
+        ]
+        calls, functions, outputs = [], [], []
+        for i, (tag, op) in enumerate(
+            zip(("positive", "negative"), ("Identity", "Neg"))
+        ):
+            functions.append(
+                onnx.helper.make_function(
+                    domain,
+                    "Unary",
+                    ["x"],
+                    ["out"],
+                    [onnx.helper.make_node(op, ["x"], ["out"])],
+                    [opsets[0]],
+                    overload=tag,
+                )
+            )
+            output = f"y{i}"
+            outputs.append(
+                onnx.helper.make_tensor_value_info(
+                    output, onnx.TensorProto.FLOAT, [1]
+                )
+            )
+            calls.append(
+                onnx.helper.make_node(
+                    "Unary", ["x"], [output], domain=domain, overload=tag
+                )
+            )
+        graph_proto = onnx.helper.make_graph(
+            calls,
+            "roundtrip",
+            [onnx.helper.make_tensor_value_info("x", onnx.TensorProto.FLOAT, [1])],
+            outputs,
+        )
+        model = onnx.helper.make_model(
+            graph_proto, opset_imports=opsets, functions=functions, ir_version=10
+        )
+
+        def evaluate(onnx_model: onnx.ModelProto):
+            onnx.checker.check_model(onnx_model)
+            inlined = onnx.inliner.inline_local_functions(onnx_model)
+            session = ort.InferenceSession(
+                inlined.SerializeToString(), providers=["CPUExecutionProvider"]
+            )
+            return [
+                v.item()
+                for v in session.run(None, {"x": np.array([3.0], dtype=np.float32)})
+            ]
+
+        assert evaluate(model) == [3.0, -3.0]
+
+        # Direct round-trip without toposort
+        gs_graph = import_onnx(model)
+        exported_direct = export_onnx(gs_graph)
+        assert {(f.domain, f.name, f.overload) for f in exported_direct.functions} == {
+            (domain, "Unary", "positive"),
+            (domain, "Unary", "negative"),
+        }
+        assert [n.overload for n in exported_direct.graph.node] == [
+            "positive",
+            "negative",
+        ]
+        assert evaluate(exported_direct) == [3.0, -3.0]
+
+        # Round-trip with toposort
+        gs_graph.toposort()
+        exported_sorted = export_onnx(gs_graph)
+        assert {(f.domain, f.name, f.overload) for f in exported_sorted.functions} == {
+            (domain, "Unary", "positive"),
+            (domain, "Unary", "negative"),
+        }
+        assert [n.overload for n in exported_sorted.graph.node] == [
+            "positive",
+            "negative",
+        ]
+        assert evaluate(exported_sorted) == [3.0, -3.0]
+
+        # Round-trip after Graph.copy() and toposort()
+        copied = gs_graph.copy().toposort()
+        exported_copied = export_onnx(copied)
+        assert evaluate(exported_copied) == [3.0, -3.0]

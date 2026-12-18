@@ -9,6 +9,7 @@ Dates are in YYYY-MM-DD format.
 - Added `model_doc_string` field to `Graph` to forward the `doc_string` of the ONNX `ModelProto` during export.
 
 ### Fixed
+- Fixed local function overload tags being dropped during ONNX import, `toposort()`, and export, and when copying `Node` and `Function` instances.
 - Fixed sparse graph inputs and outputs losing their shapes during ONNX round-trips
   and their sparse tensor type when copying a graph.
 - Fixed a `TypeError` when importing a model containing a local function with a `GRAPH`-typed attribute default value.
