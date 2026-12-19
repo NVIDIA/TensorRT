@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: Copyright (c) 1993-2024 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright (c) 1993-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
  * SPDX-License-Identifier: Apache-2.0
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -56,12 +56,12 @@ __launch_bounds__(nthdsPerCTA) __global__ void gridAnchorKernel(const GridAnchor
     float xC = w * anchorStrideW + anchorOffsetW;
 
     // x_min, y_min
-    float xMin = xC - 0.5 * widths[arId];
-    float yMin = yC - 0.5 * heights[arId];
+    float xMin = xC - 0.5f * widths[arId];
+    float yMin = yC - 0.5f * heights[arId];
 
     // x_max, y_max
-    float xMax = xC + 0.5 * widths[arId];
-    float yMax = yC + 0.5 * heights[arId];
+    float xMax = xC + 0.5f * widths[arId];
+    float yMax = yC + 0.5f * heights[arId];
 
     outputData[tid * 4] = xMin;
     outputData[tid * 4 + 1] = yMin;
