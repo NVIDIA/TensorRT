@@ -143,16 +143,24 @@ public:
     //!
     void resize(size_t newSize)
     {
-        mSize = newSize;
         if (mCapacity < newSize)
         {
+            size_t const newNbBytes = samplesCommon::getNbBytes(mType, newSize);
             freeFn(mBuffer);
-            if (!allocFn(&mBuffer, this->nbBytes()))
+            // Reset the buffer state before attempting to reallocate: if the
+            // allocation below fails and throws, the destructor must not call
+            // freeFn again on the already-freed pointer (double free), and
+            // nbBytes() must not read a dangling pointer.
+            mBuffer = nullptr;
+            mCapacity = 0;
+            mSize = 0;
+            if (!allocFn(&mBuffer, newNbBytes))
             {
                 throw std::bad_alloc{};
             }
             mCapacity = newSize;
         }
+        mSize = newSize;
     }
 
     //!
