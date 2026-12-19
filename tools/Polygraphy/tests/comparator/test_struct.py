@@ -96,6 +96,23 @@ class TestRunResults:
         assert len(run_results) == 3
         assert run_results["runner2"][0].runner_name == "new"
 
+    def test_update(self, run_results):
+        other = RunResults()
+        other.add([make_outputs()], runner_name="runner1")
+        other.add([make_outputs()], runner_name="runner2")
+
+        assert run_results.update(other) is run_results
+        assert list(run_results.keys()) == ["runner0", "runner1", "runner2"]
+        assert run_results["runner1"] == other["runner1"]
+        assert run_results["runner2"] == other["runner2"]
+
+    def test_update_from_dict(self, run_results):
+        iter_results = [IterationResult(outputs=make_outputs(), runner_name="new")]
+        run_results.update({"runner2": iter_results})
+
+        assert list(run_results.keys()) == ["runner0", "runner1", "runner2"]
+        assert run_results["runner2"] == iter_results
+
     def test_contains(self, run_results):
         assert "runner0" in run_results
         assert "runner1" in run_results
