@@ -966,9 +966,12 @@ def median():
         # Median in PyTorch doesn't work as expected for arrays with an even number of elements - instead
         # of returning the average of the two middle elements, it just returns the smaller one.
         # It is also not implemented for some types, so cast to FP32 for compute.
+        # Like NumPy, return a floating point median for non-floating point inputs, since it may fall
+        # between two values. Those are computed in FP64 so that large integers stay exact.
 
         original_dtype = obj.dtype
-        obj = obj.to(torch.float32)
+        is_float = original_dtype.is_floating_point
+        obj = obj.to(torch.float32 if is_float else torch.float64)
 
         rv = 0
         if obj.nelement() % 2 == 1:
@@ -977,7 +980,7 @@ def median():
             smaller = torch.median(obj)
             larger = torch.median(torch.cat([obj.flatten(), torch.max(obj)[None]]))
             rv = (smaller + larger) / 2.0
-        return rv.to(original_dtype)
+        return rv.to(original_dtype) if is_float else rv
 
     return {
         "numpy": lambda obj: np.median(obj),
@@ -1011,9 +1014,11 @@ def quantile():
         if obj.numel() == 0:
             return torch.inf
         original_dtype = obj.dtype
-        obj = obj.to(torch.float32)
+        # Like NumPy, return a floating point quantile for non-floating point inputs.
+        is_float = original_dtype.is_floating_point
+        obj = obj.to(torch.float32 if is_float else torch.float64)
         qunatile_val = torch.quantile(obj, q)
-        return qunatile_val.to(original_dtype)
+        return qunatile_val.to(original_dtype) if is_float else qunatile_val
 
     return {
         "numpy": numpy_impl,
