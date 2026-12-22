@@ -1066,7 +1066,7 @@ def topk():
                         obj.type(torch.float32), builtins.min(k, axis_len), dim=axis
                     )
                 )
-                return (ret[0].type(torch.float16), ret[1].type(torch.float16))
+                return (ret[0].type(torch.float16), ret[1])
         return tuple(torch.topk(obj, builtins.min(k, axis_len), dim=axis))
 
     return {
