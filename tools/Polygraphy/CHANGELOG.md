@@ -16,6 +16,8 @@ Dates are in YYYY-MM-DD format.
   the accuracy result covers.
 - Fixed `RunResults` and `IterationResult` equality treating results with missing runners or
   outputs as equal.
+- Fixed output comparison modifying zeros in PyTorch reference tensors, causing repeated
+  comparisons to fail and saved outputs to contain modified values.
 
 
 ## v0.53.9 (2026-11-16)
