@@ -9,6 +9,9 @@ Dates are in YYYY-MM-DD format.
 - Added `model_doc_string` field to `Graph` to forward the `doc_string` of the ONNX `ModelProto` during export.
 
 ### Fixed
+- Fixed sequence, map and optional graph inputs and outputs being exported with a different type than they were imported with,
+  e.g. `sequence(map(int64, tensor(float)))` becoming an invalid `sequence(tensor(undefined))`, and map and optional tensors
+  failing to export with an `UnboundLocalError`. The `dtype` of these tensors is now the data type of the innermost tensor.
 - Fixed local function overload tags being dropped during ONNX import, `toposort()`, and export, and when copying `Node` and `Function` instances.
 - Fixed sparse graph inputs and outputs losing their shapes during ONNX round-trips
   and their sparse tensor type when copying a graph.

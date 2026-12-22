@@ -139,6 +139,32 @@ def get_numpy_type(onnx_type):
     return None
 
 
+# ONNX types that wrap other types. GraphSurgeon cannot describe them fully with a dtype and shape,
+# so the importer keeps the original type to export it again unchanged.
+NESTED_ONNX_TYPES = ("sequence_type", "map_type", "optional_type")
+
+
+def get_innermost_tensor_type(type_proto: onnx.TypeProto):
+    """
+    Walks down sequence, map and optional types to the tensor type they contain.
+
+    Returns:
+        Optional[onnx.TypeProto.Tensor]: The innermost (sparse) tensor type, or None if there is none, e.g. for opaque types.
+    """
+    while True:
+        type_field = type_proto.WhichOneof("value")
+        if type_field == "sequence_type":
+            type_proto = type_proto.sequence_type.elem_type
+        elif type_field == "optional_type":
+            type_proto = type_proto.optional_type.elem_type
+        elif type_field == "map_type":
+            type_proto = type_proto.map_type.value_type
+        elif type_field in ("tensor_type", "sparse_tensor_type"):
+            return getattr(type_proto, type_field)
+        else:
+            return None
+
+
 def get_onnx_tensor_dtype(
     onnx_tensor: Union[onnx.ValueInfoProto, onnx.TensorProto],
 ) -> Union[np.dtype, "onnx.TensorProto.DataType"]:
@@ -149,12 +175,14 @@ def get_onnx_tensor_dtype(
     else:
         if onnx_tensor.type.HasField("tensor_type"):
             onnx_dtype = onnx_tensor.type.tensor_type.elem_type
-        elif onnx_tensor.type.HasField("sequence_type"):
-            onnx_dtype = onnx_tensor.type.sequence_type.elem_type.tensor_type.elem_type
-        elif onnx_tensor.type.HasField("map_type"):
-            onnx_dtype = onnx_tensor.type.map_type.value_type
-        elif onnx_tensor.type.HasField("optional_type"):
-            onnx_dtype = onnx_tensor.type.optional_type.elem_type
+        elif onnx_tensor.type.WhichOneof("value") in NESTED_ONNX_TYPES:
+            # Report the data type of the innermost tensor, e.g. FLOAT for sequence(map(int64, tensor(float))).
+            elem_type = get_innermost_tensor_type(onnx_tensor.type)
+            onnx_dtype = (
+                elem_type.elem_type
+                if elem_type is not None
+                else onnx.TensorProto.UNDEFINED
+            )
         elif onnx_tensor.type.HasField("sparse_tensor_type"):
             onnx_dtype = onnx_tensor.type.sparse_tensor_type.elem_type
         else:
@@ -274,6 +302,8 @@ class OnnxImporter(BaseImporter):
                 tensor.dtype = get_onnx_tensor_dtype(onnx_tensor)
                 tensor.shape = get_onnx_tensor_shape(onnx_tensor)
                 tensor.type = get_onnx_tensor_type(onnx_tensor)
+                if tensor.type in NESTED_ONNX_TYPES:
+                    tensor._set_onnx_type(onnx_tensor.type)
             return tensor
 
     @staticmethod
