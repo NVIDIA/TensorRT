@@ -26,14 +26,16 @@ Please see the section below for an example of this scenario.
 
     ![../resources/10_model.onnx.png](../resources/10_model.onnx.png)
 
-2. Convert the model to support dynamic batch size, and save it to `modified.onnx` by running:
+2. Convert the model to support dynamic batch size, and save it to `dynamic.onnx` by running:
     ```bash
     python3 modify.py
     ```
 
     This script does the following:
-    - Updates the inputs' batch size to `N` (dynamic symbol)
+    - Updates the inputs' and outputs' batch size to `N` (dynamic symbol)
     - Updates the shape of `Reshape` nodes (if they exist) to `-1` (dynamic value)
+    - Clears the shapes of the intermediate tensors, which `generate.py` inferred with the static batch size,
+      and runs shape inference again so they pick up the dynamic batch size
     
     The resulting graph now supports any batch size:
 
