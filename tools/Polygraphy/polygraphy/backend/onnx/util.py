@@ -231,6 +231,38 @@ def get_output_metadata(graph):
     return get_tensor_metadata(graph.output)
 
 
+def get_external_data_locations(model):
+    """
+    Gets the external data location of every tensor in the model, including tensors in node
+    attributes, subgraphs and local functions.
+
+    Args:
+        model (onnx.ModelProto): The ONNX model.
+
+    Returns:
+        List[onnx.StringStringEntryProto]:
+                The `external_data` entries that hold the locations. Modifying these modifies the model.
+    """
+
+    def get_tensors(nodes):
+        for node in nodes:
+            for attr in node.attribute:
+                yield from (attr.t, *attr.tensors)
+                for graph in (attr.g, *attr.graphs):
+                    yield from graph.initializer
+                    yield from get_tensors(graph.node)
+
+    tensors = [*model.graph.initializer, *get_tensors(model.graph.node)]
+    for func in model.functions:
+        tensors.extend(get_tensors(func.node))
+    return [
+        entry
+        for tensor in tensors
+        for entry in tensor.external_data
+        if entry.key == "location"
+    ]
+
+
 def str_from_onnx(model, show_layers=None, show_attrs=None, show_weights=None):
     """
     Converts an ONNX model to a human-readable string representation.
