@@ -30,6 +30,8 @@ Dates are in YYYY-MM-DD format.
 - Fixed `Graph.copy()` not copying `producer_name` and `producer_version`.
 - Fixed an `EncodeError` when exporting a graph containing an initializer larger than 2 GiB, which previously prevented
   such models from being saved with external data.
+- Fixed `fold_constants()` replacing the output of random ops, such as `RandomNormalLike`, with a constant when their
+  inputs were constant. The exported model then used the same "random" values in every inference.
 
 
 ## v0.6.2 (2026-05-21)

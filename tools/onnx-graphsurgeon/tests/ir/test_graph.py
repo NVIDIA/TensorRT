@@ -2066,6 +2066,96 @@ class TestFoldConstants(object):
             graph.nodes[0].op == "QuantizeLinear" if op == "Q" else "DequantizeLinear"
         )
 
+    @pytest.mark.parametrize("partitioning", [None, "basic", "recursive"])
+    @pytest.mark.parametrize(
+        "op, attrs",
+        [
+            ("Bernoulli", {}),
+            ("Multinomial", {"sample_size": 4}),
+            ("RandomNormal", {"shape": [1, 4]}),
+            ("RandomNormalLike", {}),
+            ("RandomNormalLike", {"seed": 1.0}),
+            ("RandomUniform", {"shape": [1, 4]}),
+            ("RandomUniformLike", {}),
+        ],
+    )
+    def test_no_fold_random(self, op, attrs, partitioning):
+        # The input of the random op should still be folded, but nothing that depends on its output.
+        graph = Graph(opset=15, ir_version=8)
+        inputs = []
+        if "shape" not in attrs:
+            half = Constant("half", np.full((1, 4), 0.5, dtype=np.float32))
+            inputs = [graph.mul(half, half)]
+        rand = graph.layer(op=op, inputs=inputs, outputs=["rand"], attrs=attrs)[0]
+        graph.outputs = [graph.identity(rand)]
+
+        graph.fold_constants(partitioning=partitioning, error_ok=False).cleanup()
+
+        assert [node.op for node in graph.nodes] == [op, "Identity"]
+        assert all(isinstance(inp, Constant) for inp in graph.nodes[0].inputs)
+
+    def test_no_fold_random_in_loop(self):
+        body = Graph(name="Body", opset=15, ir_version=8)
+        iteration = Variable("iteration", dtype=np.int64, shape=())
+        cond = Variable("cond", dtype=bool, shape=())
+        state = Variable("state", dtype=np.float32, shape=(4,))
+        noise = body.layer(op="RandomNormalLike", inputs=[state], outputs=["noise"])[0]
+        body.inputs = [iteration, cond, state]
+        body.outputs = [body.identity(cond), body.add(state, noise)]
+
+        graph = Graph(opset=15, ir_version=8)
+        graph.outputs = graph.layer(
+            op="Loop",
+            inputs=[
+                Constant("trip_count", np.array(3)),
+                Constant("cond_init", np.array(True)),
+                Constant("state_init", np.zeros(4, dtype=np.float32)),
+            ],
+            outputs=["loop_out"],
+            attrs={"body": body},
+        )
+
+        graph.fold_constants(error_ok=False).cleanup()
+
+        assert [node.op for node in graph.nodes] == ["Loop"]
+
+    @pytest.mark.parametrize("take_random_branch", [True, False])
+    def test_no_fold_random_in_if(self, take_random_branch):
+        const = Constant("const", np.ones(4, dtype=np.float32))
+        random_graph = Graph(name="Random", opset=15, ir_version=8)
+        random_graph.outputs = random_graph.layer(
+            op="RandomNormalLike", inputs=[const], outputs=["noise"]
+        )
+        const_graph = Graph(name="Const", opset=15, ir_version=8)
+        const_graph.outputs = [const_graph.add(const, const)]
+
+        graph = Graph(opset=15, ir_version=8)
+        cond = Constant("cond", np.array(take_random_branch))
+        graph.outputs = [graph.if_op(cond, random_graph, const_graph)]
+
+        graph.fold_constants(error_ok=False).cleanup()
+
+        if take_random_branch:
+            assert [node.op for node in graph.nodes] == ["RandomNormalLike"]
+        else:
+            assert not graph.nodes
+            assert np.all(graph.outputs[0].values == 2)
+
+    def test_no_fold_random_in_nested_functions(self):
+        inner = Function("Inner", inputs=[Variable("x")], opset=15)
+        inner.outputs = inner.layer(
+            op="RandomNormalLike", inputs=inner.inputs, outputs=["noise"]
+        )
+        outer = Function("Outer", inputs=[Variable("x")], functions=[inner], opset=15)
+        outer.outputs = outer.Inner(inputs=outer.inputs)
+
+        graph = Graph(functions=[inner, outer], opset=15, ir_version=8)
+        graph.outputs = graph.Outer(inputs=[np.ones(4, dtype=np.float32)])
+
+        graph.fold_constants(error_ok=False).cleanup()
+
+        assert [node.op for node in graph.nodes] == ["Outer"]
+
     @pytest.mark.parametrize(
         "should_exclude_node_func,expected_node_names",
         [
