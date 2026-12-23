@@ -207,6 +207,12 @@ class OnnxExporter(BaseExporter):
     def export_value_info_proto(
         tensor: Tensor, do_type_check: bool
     ) -> onnx.ValueInfoProto:
+        # Sequence, map and optional types cannot be rebuilt from a dtype and shape alone,
+        # so reuse the type they were imported with unless it has been modified.
+        onnx_type = tensor._get_onnx_type() if isinstance(tensor, Variable) else None
+        if onnx_type is not None:
+            return onnx.helper.make_value_info(tensor.name, onnx_type)
+
         if do_type_check and tensor.dtype is None:
             G_LOGGER.critical(
                 "Graph input and output tensors must include dtype information. Please set the dtype attribute for: {:}".format(
@@ -226,6 +232,21 @@ class OnnxExporter(BaseExporter):
             elif tensor.type == "sparse_tensor_type":
                 onnx_tensor = onnx.helper.make_sparse_tensor_value_info(
                     tensor.name, dtype_to_onnx(tensor.dtype), tensor.shape
+                )
+            elif tensor.type == "optional_type":
+                onnx_tensor = onnx.helper.make_value_info(
+                    tensor.name,
+                    onnx.helper.make_optional_type_proto(
+                        onnx.helper.make_tensor_type_proto(
+                            dtype_to_onnx(tensor.dtype), tensor.shape
+                        )
+                    ),
+                )
+            else:
+                G_LOGGER.critical(
+                    f"Cannot export tensor: {tensor.name} of type: {tensor.type} from its dtype and shape alone. "
+                    "Only tensors imported from ONNX with this type can be exported with it, as long as "
+                    "their type, dtype and shape are left unchanged."
                 )
         else:
             onnx_tensor = onnx.helper.make_empty_tensor_value_info(tensor.name)
