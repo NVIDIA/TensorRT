@@ -196,7 +196,7 @@ __global__ void embLayerNormKernel(int ld, int32_t const* inputIds, int32_t cons
     __shared__ int wordId;
     __shared__ int tokenId;
 
-    T const rld = T(1.f) / T(ld);
+    float const rld = 1.F / ld;
     int32_t const seqPos = blockIdx.y + blockIdx.x * gridDim.y;
     if (threadIdx.x == 0)
     {
@@ -213,7 +213,7 @@ __global__ void embLayerNormKernel(int ld, int32_t const* inputIds, int32_t cons
     // the output offset is given by b * (S*hidden_size) + s * hidden_size
     int32_t const outOffset = seqPos * ld;
 
-    kvp<T> threadData(0, 0);
+    kvp<float> threadData(0, 0);
 
     if (wordId >= 0 && wordId < wordSize && tokenId >= 0 && tokenId < tokSize)
     {
@@ -225,13 +225,14 @@ __global__ void embLayerNormKernel(int ld, int32_t const* inputIds, int32_t cons
             T const val = w + t + p;
 
             output[outOffset + it] = val;
-            T const rldval = rld * val;
-            threadData = threadData + kvp<T>(rldval, rldval * val);
+            float const valF(val);
+            float const rldval = rld * valF;
+            threadData = threadData + kvp<float>(rldval, rldval * valF);
         }
     }
 
     // 3. layer norm on the sum
-    layerNorm<T, T, float, TPB>(threadData, ld, outOffset, beta, gamma, output);
+    layerNorm<T, float, TPB>(threadData, ld, outOffset, beta, gamma, output);
 }
 
 template <typename T>
