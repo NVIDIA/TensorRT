@@ -71,7 +71,7 @@ __global__ void skipln_vec32_mtron(int8_t const* input, int8_t const* skip, int8
     extern __shared__ char smem_[];
 
     // space for CTA-wide reduction
-    __shared__ half2 smemRed[kVECS_PER_CTA][tWARPS];
+    __shared__ float2 smemRed[kVECS_PER_CTA][tWARPS];
 
     constexpr float rld = 1.F / (float(tHEADS) * float(kHEAD_SIZE));
     int32_t const bidx = blockIdx.x;
@@ -127,7 +127,12 @@ __global__ void skipln_vec32_mtron(int8_t const* input, int8_t const* skip, int8
         res_add(hdata[ii * 4 + 3], inData[ii].w, in_skip[ii].w, dqScaleIn, dqScaleSkip);
     }
 
-    half2 statsLocal = {0, 0};
+    // accumulate mean and mean of squares in float: in half, E[x^2] overflows at an RMS of 256
+    float2 statsLocal = {0.F, 0.F};
+    auto const shflAdd = [&statsLocal](int32_t const mask) {
+        statsLocal.x += __shfl_xor_sync(uint32_t(-1), statsLocal.x, mask);
+        statsLocal.y += __shfl_xor_sync(uint32_t(-1), statsLocal.y, mask);
+    };
 
 #pragma unroll
     for (int32_t ii = 0; ii < kLDGS * 4; ii++)
@@ -136,28 +141,29 @@ __global__ void skipln_vec32_mtron(int8_t const* input, int8_t const* skip, int8
         for (int32_t jj = 0; jj < 4; jj++)
         {
             float const tmp = hdata[ii][jj] * (rld);
-            statsLocal = statsLocal + __floats2half2_rn(tmp, tmp * hdata[ii][jj]);
+            statsLocal.x += tmp;
+            statsLocal.y += tmp * hdata[ii][jj];
         }
     }
-    statsLocal = statsLocal + __shfl_xor_sync(uint32_t(-1), statsLocal, 1);
+    shflAdd(1);
     __syncwarp();
 
     if (kVECS_PER_CTA == 1)
     {
-        statsLocal = statsLocal + __shfl_xor_sync(uint32_t(-1), statsLocal, 2);
+        shflAdd(2);
         __syncwarp();
-        statsLocal = statsLocal + __shfl_xor_sync(uint32_t(-1), statsLocal, 4);
+        shflAdd(4);
         __syncwarp();
     }
     else if (kVECS_PER_CTA == 2)
     {
-        statsLocal = statsLocal + __shfl_xor_sync(uint32_t(-1), statsLocal, 4);
+        shflAdd(4);
         __syncwarp();
     }
 
-    statsLocal = statsLocal + __shfl_xor_sync(uint32_t(-1), statsLocal, 8);
+    shflAdd(8);
     __syncwarp();
-    statsLocal = statsLocal + __shfl_xor_sync(uint32_t(-1), statsLocal, 16);
+    shflAdd(16);
     __syncwarp();
 
     if (isWarpLead)
@@ -171,18 +177,18 @@ __global__ void skipln_vec32_mtron(int8_t const* input, int8_t const* skip, int8
     {
         for (int32_t ii = 1; ii < tWARPS; ii++)
         {
-            statsLocal = statsLocal + smemRed[pos][ii];
+            statsLocal.x += smemRed[pos][ii].x;
+            statsLocal.y += smemRed[pos][ii].y;
         }
 
-        float mu = __low2float(statsLocal);
-        float sos = __high2float(statsLocal);
-        float rsigma = rsqrtf(sos - mu * mu + std::numeric_limits<float>::epsilon());
+        float mu = statsLocal.x;
+        float rsigma = layerNormRSigma(kvp<float>(statsLocal.x, statsLocal.y));
 
-        smemRed[pos][0] = __floats2half2_rn(mu, rsigma);
+        smemRed[pos][0] = {mu, rsigma};
     }
     __syncthreads();
     // load params into smem:  2x Headsx32x2x2B
-    const float2 statsf = __half22float2(smemRed[pos][0]);
+    const float2 statsf = smemRed[pos][0];
 
     // Copy skip connection output before Layer Norm
 #pragma unroll
@@ -293,7 +299,7 @@ __global__ void skiplnDQQ_vec4(int32_t const ld, int8_t const* input, int8_t con
     int8_t inLocal[VPT];
     int8_t skipLocal[VPT];
 
-    half inLocalDQ[VPT]; // dequantized input + skip
+    float inLocalDQ[VPT]; // dequantized input + skip
     half betaLocal[VPT];
     half gammaLocal[VPT];
 
@@ -305,9 +311,9 @@ __global__ void skiplnDQQ_vec4(int32_t const ld, int8_t const* input, int8_t con
     copy<sizeof(half) * VPT>(&beta[tidx * VPT], betaLocal);
     copy<sizeof(half) * VPT>(&gamma[tidx * VPT], gammaLocal);
 
-    half2 statsLocal = __floats2half2_rn(0.F, 0.F); // accumulator
+    kvp<float> statsLocal(0, 0); // accumulator
 
-    half const rld = half(1.F) / half(ld);
+    float const rld = 1.F / ld;
 #pragma unroll
     for (int32_t it = 0; it < VPT; it++)
     {
@@ -316,17 +322,17 @@ __global__ void skiplnDQQ_vec4(int32_t const ld, int8_t const* input, int8_t con
         float const tmpSkip = skipLocal[it];
         inLocalDQ[it] = dqScaleIn * tmpIn + dqScaleSkip * tmpSkip;
 
-        half const tmp = rld * inLocalDQ[it];
-        half2 const tmp2 = __halves2half2(tmp, tmp * inLocalDQ[it]);
-        statsLocal = statsLocal + tmp2;
+        float const tmp = rld * inLocalDQ[it];
+        statsLocal = statsLocal + kvp<float>(tmp, tmp * inLocalDQ[it]);
     }
 
-    using BlockReduce = cub::BlockReduce<half2, TPB>;
+    using BlockReduce = cub::BlockReduce<kvp<float>, TPB>;
     __shared__ typename BlockReduce::TempStorage tempStorage;
-    __shared__ half mu;     // mean
-    __shared__ half rsigma; // 1 / std.dev.
+    __shared__ float mu;     // mean
+    __shared__ float rsigma; // 1 / std.dev.
 
-    half2 const sum2 = BlockReduce(tempStorage).Reduce(statsLocal, compat::getCudaSumOp());
+    auto const sumKV
+        = BlockReduce(tempStorage).Reduce(statsLocal, [](auto const& lhs, auto const& rhs) { return lhs + rhs; });
 
     // Copy skip connection output before Layer Norm
 #pragma unroll
@@ -338,22 +344,25 @@ __global__ void skiplnDQQ_vec4(int32_t const ld, int8_t const* input, int8_t con
 
     if (tidx == 0)
     {
-        mu = __low2half(sum2);
-        rsigma = rsqrtf(__high2half(sum2) - mu * mu + std::numeric_limits<half>::epsilon());
+        mu = sumKV.key;
+        rsigma = layerNormRSigma(sumKV);
     }
 
     __syncthreads();
+
+#pragma unroll
+    for (int32_t it = 0; it < VPT; it++)
+    {
+        inLocalDQ[it] = float(gammaLocal[it]) * (inLocalDQ[it] - mu) * rsigma + float(betaLocal[it]);
+    }
 
     static_assert(VPT % 4 == 0, "");
     uint32_t outLocal[VPT / 4U];
 #pragma unroll
     for (int32_t it = 0; it < VPT / 4U; it++)
     {
-        float const tmp0 = gammaLocal[it * 4 + 0] * (inLocalDQ[it * 4 + 0] - mu) * rsigma + betaLocal[it * 4 + 0];
-        float const tmp1 = gammaLocal[it * 4 + 1] * (inLocalDQ[it * 4 + 1] - mu) * rsigma + betaLocal[it * 4 + 1];
-        float const tmp2 = gammaLocal[it * 4 + 2] * (inLocalDQ[it * 4 + 2] - mu) * rsigma + betaLocal[it * 4 + 2];
-        float const tmp3 = gammaLocal[it * 4 + 3] * (inLocalDQ[it * 4 + 3] - mu) * rsigma + betaLocal[it * 4 + 3];
-        outLocal[it] = float4_to_char4(tmp0 * qScale, tmp1 * qScale, tmp2 * qScale, tmp3 * qScale);
+        outLocal[it] = float4_to_char4(inLocalDQ[it * 4 + 0] * qScale, inLocalDQ[it * 4 + 1] * qScale,
+            inLocalDQ[it * 4 + 2] * qScale, inLocalDQ[it * 4 + 3] * qScale);
     }
 
     copy<sizeof(int8_t) * VPT>(outLocal, &output[idx]);
