@@ -199,7 +199,12 @@ class DataLoader:
 
     def _get_range(self, name, cast_type):
         tup = util.value_or_from_dict(self.val_range, name, self.default_val_range)
-        return tuple(cast_type(val) for val in tup)
+        # The whole range, or either end of it, may be None to request the default.
+        tup = tup or (None, None)
+        return tuple(
+            cast_type(util.default(val, default))
+            for val, default in zip(tup, self.default_val_range)
+        )
 
     def __getitem__(self, index):
         """

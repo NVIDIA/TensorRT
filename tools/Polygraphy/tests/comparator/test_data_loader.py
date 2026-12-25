@@ -160,6 +160,31 @@ class TestDataLoader:
         assert np.all((feed_dict["X"] >= 0) & (feed_dict["X"] <= 1))
         assert np.all((feed_dict["Y"] >= -3) & (feed_dict["Y"] <= 4))
 
+    @pytest.mark.parametrize("dtype", [np.int32, np.int64, np.float32])
+    @pytest.mark.parametrize(
+        "val_range, expected",
+        [
+            ((None, 0), 0),
+            ((1, None), 1),
+            ({"X": (None, 0), "Y": (None, 0)}, 0),
+            ({"": (1, None)}, 1),
+        ],
+    )
+    def test_val_range_none_bound(self, dtype, val_range, expected):
+        # The missing bound defaults to 0 or 1, which leaves only one value to draw.
+        data_loader = DataLoader(input_metadata=meta(dtype), val_range=val_range)
+        feed_dict = data_loader[0]
+        assert np.all(feed_dict["X"] == expected)
+        assert np.all(feed_dict["Y"] == expected)
+
+    def test_val_range_dict_none(self):
+        data_loader = DataLoader(
+            input_metadata=meta(np.float32), val_range={"X": None, "": (6, 8)}
+        )
+        feed_dict = data_loader[0]
+        assert np.all((feed_dict["X"] >= 0) & (feed_dict["X"] <= 1))
+        assert np.all((feed_dict["Y"] >= 6) & (feed_dict["Y"] <= 8))
+
     def test_shape_tensor_detected(self):
         INPUT_DATA = (1, 2, 3)
         input_meta = TensorMetadata().add("X", dtype=np.int32, shape=(3,))

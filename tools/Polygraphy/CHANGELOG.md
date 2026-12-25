@@ -5,6 +5,8 @@ Dates are in YYYY-MM-DD format.
 
 ## vNext
 ### Fixed
+- Fixed `DataLoader` raising `TypeError` when `val_range`, or one of its per-input entries, used
+  `None` to request the default bound, as documented.
 - Fixed `DataLoader` replacing fixed NumPy integer dimensions with default dimensions
   when generating inputs.
 - Fixed `util.array.pad` padding PyTorch tensors on the wrong side of each axis. The pre and post
