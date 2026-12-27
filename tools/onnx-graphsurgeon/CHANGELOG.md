@@ -32,6 +32,7 @@ Dates are in YYYY-MM-DD format.
   such models from being saved with external data.
 - Fixed the same error for tensors larger than 2 GiB in node attributes (for example `Constant` nodes), local functions
   and subgraphs.
+- Fixed `fold_constants()` ignoring `should_exclude_node` inside subgraphs.
 
 
 ## v0.6.2 (2026-05-21)

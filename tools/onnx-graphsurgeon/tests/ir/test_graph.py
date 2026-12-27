@@ -2101,8 +2101,9 @@ class TestFoldConstants(object):
             ),
         ],
     )
+    @pytest.mark.parametrize("push_into_subgraph", [True, False], ids=["subgraph", ""])
     def test_custom_should_exclude_node(
-        self, should_exclude_node_func, expected_node_names
+        self, should_exclude_node_func, expected_node_names, push_into_subgraph
     ):
         inp = gs.Constant("input", np.ones(shape=(1, 3, 5, 5), dtype=np.float32))
         graph = Graph(inputs=[inp], ir_version=10)
@@ -2114,7 +2115,17 @@ class TestFoldConstants(object):
 
         graph.outputs = [relu_1]
 
-        graph.fold_constants(should_exclude_node=should_exclude_node_func).cleanup()
+        # Make sure should_exclude_node option is propagated into subgraphs.
+        if push_into_subgraph:
+            cond = gs.Variable("cond", dtype=bool, shape=tuple())
+            outer_graph = Graph(inputs=[cond])
+            outer_graph.if_op(cond, then_graph=graph, else_graph=graph)
+
+            outer_graph.fold_constants(should_exclude_node=should_exclude_node_func)
+        else:
+            graph.fold_constants(should_exclude_node=should_exclude_node_func)
+
+        graph.cleanup()
         assert [node.name for node in graph.nodes] == expected_node_names
 
     def test_omitted_optional_inputs_ignored(self):
