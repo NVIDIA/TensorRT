@@ -112,7 +112,10 @@ class Extract(BaseSurgeonSubtool):
             if not too_large:
                 # Shapes of tensors other than inputs may be outdated if `--inputs` changed the input shapes, so ignore them.
                 inferred = copy.deepcopy(model)
-                inferred.graph.ClearField("value_info")
+                # Keep them under an unused name, so that ONNX does not use their dimension names for new dimensions.
+                inferred.graph.value_info.extend(inferred.graph.output)
+                for tensor in inferred.graph.value_info:
+                    tensor.name = "polygraphy_ignored_shape"
                 input_names = {inp.name for inp in inferred.graph.input}
                 for out in inferred.graph.output:
                     if out.name not in input_names and out.type.HasField("tensor_type"):

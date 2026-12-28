@@ -195,6 +195,49 @@ class TestSurgeonExtract:
         assert tensors["out"].shape == ["K"]
         assert tensors["inner"].shape == [1]
 
+    # ONNX names new dimensions `unk__0`, `unk__1`, etc., so a model may already contain such names.
+    @pytest.mark.parametrize("extra_outputs", [[], ["old:int64"]])
+    def test_missing_output_shapes_do_not_reuse_dim_names(
+        self, poly_surgeon_extract, tmp_path, extra_outputs
+    ):
+        x = gs.Variable("x", dtype=np.float32, shape=("unk__1",))
+        y = gs.Variable("y", dtype=np.float32, shape=("M",))
+        mid = gs.Variable("mid", dtype=np.int64)
+        mid_copy = gs.Variable("mid_copy", dtype=np.int64)
+        same = gs.Variable("same", dtype=np.float32)
+        old = gs.Variable("old", dtype=np.int64, shape=(1, "unk__0"))
+        out = gs.Variable("out", dtype=np.int64, shape=(1, "K"))
+        graph = gs.Graph(
+            nodes=[
+                gs.Node("NonZero", inputs=[x], outputs=[mid]),
+                gs.Node("Identity", inputs=[mid], outputs=[mid_copy]),
+                gs.Node("Identity", inputs=[x], outputs=[same]),
+                gs.Node("NonZero", inputs=[y], outputs=[old]),
+                gs.Node("Identity", inputs=[old], outputs=[out]),
+            ],
+            inputs=[x, y],
+            outputs=[out],
+        )
+        model = str(tmp_path / "model.onnx")
+        subgraph = str(tmp_path / "subgraph.onnx")
+        onnx.save(gs.export_onnx(graph), model)
+
+        poly_surgeon_extract(
+            [model, "-o", subgraph]
+            + ["--inputs", "x:[unk__1]:float32", "y:[M]:float32"]
+            + ["--outputs", "out:int64", "mid:int64", "mid_copy:int64", "same:float32"]
+            + extra_outputs
+        )
+
+        onnx.checker.check_model(subgraph, full_check=True)
+        tensors = gs.import_onnx(onnx.load(subgraph)).tensors()
+        assert tensors["old"].shape == [1, "unk__0"]
+        # The dimension of `mid` is independent of all the others, except for its copy.
+        assert tensors["mid"].shape[1] not in ("unk__0", "unk__1", "M", "K")
+        assert tensors["mid_copy"].shape == tensors["mid"].shape
+        # Names that come from inputs must be kept.
+        assert tensors["same"].shape == ["unk__1"]
+
     def test_fallback_shape_inference_no_onnx_shape_inference(
         self, poly_surgeon_extract, onnx_model_sanity_check
     ):
