@@ -19,6 +19,8 @@ import os
 import sys
 import tempfile
 
+import google.protobuf.message
+
 from polygraphy import constants, mod, util
 from polygraphy.backend.base import BaseLoader
 from polygraphy.backend.onnx import util as onnx_util
@@ -890,11 +892,22 @@ class SaveOnnx(BaseLoader):
         model, _ = util.invoke_if_callable(self._model)
         G_LOGGER.info(f"Saving ONNX model to: {self.path}")
 
-        model_size = model.ByteSize()
-        if self.external_data_path is None and model_size >= PROTOBUF_THRESHOLD:
+        try:
+            model_size = model.ByteSize()
+        except google.protobuf.message.EncodeError:
+            # protobuf raises EncodeError from ByteSize() for models that are
+            # too large to serialize (over the 2 GiB protobuf limit) instead of
+            # returning the size. Such a model is necessarily larger than the
+            # threshold below, so treat the size as unknown and fall through
+            # to saving with external data.
+            model_size = None
+
+        if self.external_data_path is None and (
+            model_size is None or model_size >= PROTOBUF_THRESHOLD
+        ):
             external_data_path = ""
             G_LOGGER.warning(
-                f"Model size ({model_size // 1024.0 ** 2} MiB) exceeds protobuf size threshold ({PROTOBUF_THRESHOLD // 1024 ** 2} MiB). "
+                f"Model size ({model_size // 1024.0 ** 2 if model_size is not None else 'unknown'} MiB) exceeds protobuf size threshold ({PROTOBUF_THRESHOLD // 1024 ** 2} MiB). "
                 f"Will save weight data to an external file.\n"
                 f"To control the location of this file, use the `external_data_path` parameter or the `--external-data-path` command-line option. "
             )
