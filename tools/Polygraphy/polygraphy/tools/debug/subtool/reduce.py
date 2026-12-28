@@ -403,6 +403,9 @@ class Reduce(Tool):
             return graph
 
         def mark_io(graph, attr, tensors, filter_const=True):
+            # Empty tensors stand in for omitted optional node inputs and outputs (e.g. the `min` input of `Clip`),
+            # so they cannot become graph inputs or outputs.
+            tensors = [t for t in tensors if not t.is_empty()]
             if filter_const:
                 tensors = [t for t in tensors if not isinstance(t, gs.Constant)]
 
@@ -451,7 +454,7 @@ class Reduce(Tool):
             return graph
 
         def names_from_tensors(tensors):
-            return [t.name for t in tensors]
+            return [t.name for t in tensors if not t.is_empty()]
 
         def lookup_tensors(graph, names):
             tensor_map = graph.tensors()
