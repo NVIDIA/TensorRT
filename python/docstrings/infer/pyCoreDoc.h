@@ -46,7 +46,8 @@ The logger should be valid until all objects created are released.
 )trtdoc";
 
 constexpr char const* log = R"trtdoc(
-Logs a message to `stderr` . This function must be overriden by a derived class.
+Logs a message. This function must be overridden by a derived class, which decides where the message goes.
+The default :class:`Logger` writes messages to `stdout`.
 
 :arg severity: The severity of the message.
 :arg msg: The log message.
