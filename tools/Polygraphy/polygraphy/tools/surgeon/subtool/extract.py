@@ -97,7 +97,7 @@ class Extract(BaseSurgeonSubtool):
             return missing
 
         # ONNX requires shapes for tensor outputs, but `--outputs` does not accept them.
-        def set_missing_output_shapes(model):
+        def set_missing_output_shapes(model, graph):
             missing = {
                 out.name: out.type.tensor_type
                 for out in model.graph.output
@@ -113,9 +113,17 @@ class Extract(BaseSurgeonSubtool):
                 # Shapes of tensors other than inputs may be outdated if `--inputs` changed the input shapes, so ignore them.
                 inferred = copy.deepcopy(model)
                 # Keep them under an unused name, so that ONNX does not use their dimension names for new dimensions.
+                used_names = {
+                    name
+                    for g in (graph, *graph.subgraphs(recursive=True))
+                    for name in g.tensors()
+                }
+                ignored_name = "polygraphy_ignored_shape"
+                while ignored_name in used_names:
+                    ignored_name += "_"
                 inferred.graph.value_info.extend(inferred.graph.output)
                 for tensor in inferred.graph.value_info:
-                    tensor.name = "polygraphy_ignored_shape"
+                    tensor.name = ignored_name
                 input_names = {inp.name for inp in inferred.graph.input}
                 for out in inferred.graph.output:
                     if out.name not in input_names and out.type.HasField("tensor_type"):
@@ -254,5 +262,5 @@ class Extract(BaseSurgeonSubtool):
         graph = onnx_backend.extract_subgraph(graph, input_metadata, output_metadata)
         model = super().export_graph(graph)
         if user_output_metadata is not None:
-            set_missing_output_shapes(model)
+            set_missing_output_shapes(model, graph)
         super().save_model(model)

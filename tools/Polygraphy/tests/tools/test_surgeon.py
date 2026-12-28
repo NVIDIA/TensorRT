@@ -156,14 +156,22 @@ class TestSurgeonExtract:
             onnx_model_sanity_check(outmodel.name)
             assert was_shape_inference_run(status, outmodel.name)
 
-    # The old shape of `inner` must be ignored both when it is an intermediate tensor and when it is an output.
-    @pytest.mark.parametrize("extra_outputs", [[], ["inner:float32"]])
+    # The old shape of `inner` must be ignored both when it is an intermediate tensor and when it is an output,
+    # and also when it has the name that `extract` prefers for ignored shapes.
+    @pytest.mark.parametrize(
+        "inner_name, extra_outputs",
+        [
+            ("inner", []),
+            ("inner", ["inner:float32"]),
+            ("polygraphy_ignored_shape", []),
+        ],
+    )
     def test_explicit_metadata_sets_only_missing_output_shapes(
-        self, poly_surgeon_extract, tmp_path, extra_outputs
+        self, poly_surgeon_extract, tmp_path, inner_name, extra_outputs
     ):
         x = gs.Variable("x", dtype=np.float32, shape=(1,))
         y = gs.Variable("y", dtype=np.float32, shape=(4,))
-        inner = gs.Variable("inner", dtype=np.float32, shape=(1,))
+        inner = gs.Variable(inner_name, dtype=np.float32, shape=(1,))
         mid = gs.Variable("mid", dtype=np.float32)
         out = gs.Variable("out", dtype=np.float32, shape=("K",))
         graph = gs.Graph(
@@ -182,7 +190,7 @@ class TestSurgeonExtract:
         poly_surgeon_extract(
             [model, "-o", subgraph]
             + ["--inputs", "x:[N]:float32", "y:[4]:float32"]
-            + ["--outputs", "out:float32", "mid:float32"]
+            + ["--outputs", "mid:float32", "out:float32"]
             + extra_outputs
         )
 
@@ -193,7 +201,7 @@ class TestSurgeonExtract:
         # Everything else must be left as it was.
         assert tensors["x"].shape == ["N"]
         assert tensors["out"].shape == ["K"]
-        assert tensors["inner"].shape == [1]
+        assert tensors[inner_name].shape == [1]
 
     # ONNX names new dimensions `unk__0`, `unk__1`, etc., so a model may already contain such names.
     @pytest.mark.parametrize("extra_outputs", [[], ["old:int64"]])
