@@ -176,7 +176,9 @@ __global__ void RoIAlignForward(int32_t const nthreads, T const* bottomData, T c
             roiBinGridW = ceilf(roiWidth / static_cast<T>(pooledWidth));
         }
         // We do average (integral) pooling inside a bin
-        T const count = roiBinGridH * roiBinGridW; // e.g. = 4
+        // Accumulate in float: with an adaptive grid, a bin can have thousands of samples, which a half sum and
+        // count cannot represent (the sum stops growing at 2048 and the count overflows past 65504).
+        float const count = static_cast<float>(roiBinGridH * roiBinGridW); // e.g. = 4
 
         T const yOff = roiStartH + static_cast<T>(ph) * binSizeH;
         T const yFac = binSizeH / static_cast<T>(roiBinGridH);
@@ -184,7 +186,7 @@ __global__ void RoIAlignForward(int32_t const nthreads, T const* bottomData, T c
         T const xOff = roiStartW + static_cast<T>(pw) * binSizeW;
         T const xFac = binSizeW / static_cast<T>(roiBinGridW);
 
-        T outputVal = 0.;
+        float outputVal = 0.F;
         bool maxFlag = false;
         for (int32_t iy = 0; iy < roiBinGridH; iy++) // e.g., iy = 0, 1
         {
@@ -193,7 +195,8 @@ __global__ void RoIAlignForward(int32_t const nthreads, T const* bottomData, T c
             {
                 T const x = xOff + static_cast<T>(ix + .5F) * xFac;
 
-                T val = bilinearInterpolate(offsetBottomData, height, width, y, x, isModeAvg, index);
+                float const val
+                    = static_cast<float>(bilinearInterpolate(offsetBottomData, height, width, y, x, isModeAvg, index));
 
                 if (isModeAvg)
                 {
@@ -218,7 +221,7 @@ __global__ void RoIAlignForward(int32_t const nthreads, T const* bottomData, T c
             outputVal = outputVal / count;
         }
 
-        topData[index] = outputVal;
+        topData[index] = static_cast<T>(outputVal);
     }
 }
 
