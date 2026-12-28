@@ -18,7 +18,6 @@ import copy
 import os
 import sys
 import tempfile
-import uuid
 
 from polygraphy import constants, mod, util
 from polygraphy.backend.base import BaseLoader
@@ -909,14 +908,17 @@ class SaveOnnx(BaseLoader):
             # External data is written relative to the model, but onnx >= 1.18's
             # convert_model_to_external_data raises FileExistsError if the location exists relative
             # to the current working directory. A file there may be unrelated to this model, so use
-            # a unique location for now and set the real one afterwards.
-            unique_location = (
-                f"{external_data_path}.{uuid.uuid4()}" if external_data_path else ""
-            )
+            # a path in a new temporary directory for now and set the real one afterwards.
+            tmp_location = ""
+            if external_data_path:
+                with tempfile.TemporaryDirectory() as tmpdir:
+                    tmp_location = os.path.join(
+                        os.path.basename(tmpdir), external_data_path
+                    )
             try:
                 onnx.external_data_helper.convert_model_to_external_data(
                     model,
-                    location=unique_location,
+                    location=tmp_location,
                     all_tensors_to_one_file=util.default(
                         self.all_tensors_to_one_file, True
                     ),
@@ -929,14 +931,14 @@ class SaveOnnx(BaseLoader):
                     )
                 onnx.external_data_helper.convert_model_to_external_data(
                     model,
-                    location=unique_location,
+                    location=tmp_location,
                     all_tensors_to_one_file=util.default(
                         self.all_tensors_to_one_file, True
                     ),
                 )
 
             locations = onnx_util.get_external_data_locations(model)
-            new_locations = [loc for loc in locations if loc.value == unique_location]
+            new_locations = [loc for loc in locations if loc.value == tmp_location]
             # Tensors that already used this path were not loaded, so the file still holds their data.
             is_in_use = any(
                 os.path.normpath(loc.value) == os.path.normpath(external_data_path)
