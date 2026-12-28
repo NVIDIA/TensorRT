@@ -5,6 +5,9 @@ Dates are in YYYY-MM-DD format.
 
 ## vNext
 ### Fixed
+- Fixed `debug reduce` failing with `The following outputs were not found in the model: {''}` on models with
+  omitted optional node inputs or outputs, such as `Clip` without `min` or `Dropout` without `mask`. The empty
+  tensors that stand in for them are no longer marked as graph inputs or outputs.
 - Fixed `DataLoader` replacing fixed NumPy integer dimensions with default dimensions
   when generating inputs.
 - Fixed `util.array.pad` padding PyTorch tensors on the wrong side of each axis. The pre and post

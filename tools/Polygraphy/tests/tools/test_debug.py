@@ -22,6 +22,7 @@ import tempfile
 from textwrap import dedent
 
 import numpy as np
+import onnx
 import onnx_graphsurgeon as gs
 import pytest
 import tensorrt as trt
@@ -539,6 +540,65 @@ class TestReduce:
             )
 
             assert "FAILED" not in (status.stdout + status.stderr)
+
+    # Omitted optional node inputs and outputs are empty tensors, which must not become graph inputs or outputs.
+    @pytest.mark.parametrize(
+        "op, inputs, outputs",
+        [
+            ("Clip", ["inp", "", "max"], ["out"]),  # Omitted `min` input
+            ("Dropout", ["inp"], ["out", ""]),  # Omitted `mask` output
+        ],
+        ids=["omitted_input", "omitted_output"],
+    )
+    def test_reduce_node_with_omitted_optional_io(
+        self, op, inputs, outputs, poly_debug
+    ):
+        tensors = {
+            "": gs.Variable.empty(),
+            "max": gs.Constant("max", np.array(6.0, dtype=np.float32)),
+        }
+
+        def tensor(name):
+            return tensors.setdefault(name, gs.Variable(name))
+
+        x = gs.Variable("x", dtype=np.float32, shape=(1, 4))
+        y = gs.Variable("y", dtype=np.float32, shape=(1, 4))
+        nodes = [
+            gs.Node("Relu", "relu0", inputs=[x], outputs=[tensor("inp")]),
+            gs.Node(
+                op,
+                "fail_node",
+                inputs=[tensor(name) for name in inputs],
+                outputs=[tensor(name) for name in outputs],
+            ),
+            gs.Node("Relu", "relu1", inputs=[tensor("out")], outputs=[y]),
+        ]
+        graph = gs.Graph(nodes=nodes, inputs=[x], outputs=[y], opset=17)
+
+        with tempfile.TemporaryDirectory() as outdir:
+            model_path = os.path.join(outdir, "model.onnx")
+            onnx.save(gs.export_onnx(graph), model_path)
+            poly_debug(
+                [
+                    "reduce",
+                    model_path,
+                    "--mode=linear",
+                    "--output=reduced.onnx",
+                    "--check",
+                    TestReduce.FAKE_REDUCE_CHECKER,
+                    "polygraphy_debug.onnx",
+                    "--fail-node",
+                    "fail_node",
+                ],
+                cwd=outdir,
+            )
+
+            model = onnx_from_path(os.path.join(outdir, "reduced.onnx"))
+            onnx.checker.check_model(model, full_check=True)
+            reduced = gs.import_onnx(model)
+            assert [node.name for node in reduced.nodes] == ["fail_node"]
+            assert [tensor.name for tensor in reduced.inputs] == ["inp"]
+            assert [tensor.name for tensor in reduced.outputs] == ["out"]
 
 
 class TestRepeat:
