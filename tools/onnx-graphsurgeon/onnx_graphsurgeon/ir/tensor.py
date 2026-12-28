@@ -213,8 +213,31 @@ class Variable(Tensor):
     ):
         del self.dtype
         del self.shape
+        self.__dict__.pop("_onnx_type", None)
 
         return super().to_constant(values, export_dtype=export_dtype)
+
+    def _set_onnx_type(self, type_proto):
+        """
+        Records the ONNX type this tensor was imported with, along with the type, dtype and shape it was imported as.
+        The exporter writes the ONNX type back as long as none of them has changed.
+        """
+        self._onnx_type = (type_proto, self._type_signature())
+
+    def _get_onnx_type(self):
+        """
+        Returns the ONNX type this tensor was imported with, or None if it was not recorded or
+        the tensor's type, dtype or shape has changed since.
+        """
+        recorded = getattr(self, "_onnx_type", None)
+        if recorded is None:
+            return None
+        type_proto, signature = recorded
+        return type_proto if signature == self._type_signature() else None
+
+    def _type_signature(self):
+        shape = self.shape if self.shape is None else tuple(self.shape)
+        return (self.type, self.dtype, shape)
 
     def copy(self):
         """
@@ -223,9 +246,12 @@ class Variable(Tensor):
         Note: Generally, you should only ever make a copy of a Graph.
         """
         # A Constant converted in place may have no type metadata.
-        return Variable(
+        tensor = Variable(
             self.name, self.dtype, self.shape, type=getattr(self, "type", "tensor_type")
         )
+        if getattr(self, "_onnx_type", None) is not None:
+            tensor._onnx_type = self._onnx_type
+        return tensor
 
 
 class LazyValues(object):
