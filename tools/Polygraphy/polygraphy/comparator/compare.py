@@ -964,9 +964,7 @@ class SimpleCompareFunc(BaseCompareFunc):
         ):
             absdiff = util.array.logical_xor(out0, out1)
         else:
-            absdiff = util.array.abs(
-                util.array.subtract(comp_util.cast_up(out0), comp_util.cast_up(out1))
-            )
+            absdiff = util.array.abs(comp_util.subtract(out0, out1))
             if self.infinities_compare_equal:
                 out0_infinite = util.array.isinf(out0)
                 cond = util.array.logical_and(out0_infinite, out0 == out1)
@@ -1384,8 +1382,7 @@ class L2CompareFunc(_SingleMetricCompareFunc):
         )
 
     def _compute_metric(self, out0, out1):
-        diff = util.array.subtract(comp_util.cast_up(out0), comp_util.cast_up(out1))
-        squared_diff = util.array.power(diff, 2)
+        squared_diff = comp_util.square(comp_util.subtract(out0, out1))
         sum_squared_diff = util.array.sum(squared_diff)
         return util.array.sqrt(sum_squared_diff)
 
@@ -1515,12 +1512,9 @@ class PsnrCompareFunc(_SingleMetricCompareFunc):
 
     def _compute_metric(self, out0, out1):
         array1_cast = comp_util.cast_up(out0)
-        array2_cast = comp_util.cast_up(out1)
 
         # Compute Mean Squared Error
-        mse = util.array.mean(
-            util.array.power(util.array.subtract(array1_cast, array2_cast), 2)
-        )
+        mse = util.array.mean(comp_util.square(comp_util.subtract(out0, out1)))
 
         # Avoid division by zero
         if mse == 0:
@@ -1580,14 +1574,13 @@ class SnrCompareFunc(_SingleMetricCompareFunc):
 
     def _compute_metric(self, out0, out1):
         array1_cast = comp_util.cast_up(out0)
-        array2_cast = comp_util.cast_up(out1)
 
         # Signal power
-        signal_power = util.array.mean(util.array.power(array1_cast, 2))
+        signal_power = util.array.mean(comp_util.square(array1_cast))
 
         # Noise is the difference between the arrays
-        noise = util.array.subtract(array1_cast, array2_cast)
-        noise_power = util.array.mean(util.array.power(noise, 2))
+        noise = comp_util.subtract(out0, out1)
+        noise_power = util.array.mean(comp_util.square(noise))
 
         # Avoid division by zero
         if noise_power == 0:

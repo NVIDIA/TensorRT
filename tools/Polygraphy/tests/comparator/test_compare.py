@@ -58,6 +58,19 @@ class TestSimpleCompareFunc:
                 np.array([5.0], dtype=np.float32) / np.array([30.0], dtype=np.float32),
             ),
             ([1], [0], DataType.FLOAT16, 1, 1 / np.finfo(float).eps),
+            # Differences that exceed the range of the integer type must not wrap around.
+            ([-1], [2**31 - 1], DataType.INT32, 2**31, 2**31 / (2**31 - 1)),
+            (
+                [-(2**31)],
+                [2**31 - 1],
+                DataType.INT32,
+                2**32 - 1,
+                (2**32 - 1) / (2**31 - 1),
+            ),
+            ([-1], [2**63 - 1], DataType.INT64, 2**63, 1.0),
+            ([0], [2**64 - 1], DataType.UINT64, 2**64 - 1, 1.0),
+            ([1], [2], DataType.UINT64, 1, 0.5),
+            ([2], [1], DataType.UINT64, 1, 1.0),
         ],
     )
     def test_comparison(
@@ -561,6 +574,16 @@ class TestL2CompareFunc:
         res0, res1 = _make_results([1.0, 0.0], [0.0, 1.0])
         assert not L2CompareFunc(l2_threshold=1.0)(res0, res1)["output"]
 
+    @pytest.mark.parametrize("dtype", [np.int32, np.int64, np.uint64])
+    def test_integer_difference_does_not_overflow(self, dtype):
+        # The difference of the minimum and maximum values does not fit in the type.
+        low, high = np.iinfo(dtype).min, np.iinfo(dtype).max
+        res0 = IterationResult(outputs={"output": np.array([low], dtype=dtype)})
+        res1 = IterationResult(outputs={"output": np.array([high], dtype=dtype)})
+        result = L2CompareFunc(l2_threshold=1.0)(res0, res1)["output"]
+        assert not result
+        assert np.isclose(result.l2_norm, float(high) - low)
+
     def test_per_output_tolerance(self):
         a = np.array([1.0, 0.0], dtype=np.float32)
         b = np.array([0.0, 1.0], dtype=np.float32)
@@ -678,6 +701,24 @@ class TestPsnrCompareFunc:
         res0, res1 = _make_results([1.0, 2.0, 3.0], [1.1, 2.1, 3.1])
         assert not PsnrCompareFunc(psnr_threshold=1000.0)(res0, res1)["output"]
 
+    def test_integer_outputs_do_not_overflow(self):
+        # The squared difference, (8e9)**2, does not fit in int64: max = 4e9 and MSE = (8e9)**2 / 2.
+        res0 = IterationResult(
+            outputs={"output": np.array([4 * 10**9, 0], dtype=np.int64)}
+        )
+        res1 = IterationResult(
+            outputs={"output": np.array([-4 * 10**9, 0], dtype=np.int64)}
+        )
+        result = PsnrCompareFunc(psnr_threshold=0.0)(res0, res1)["output"]
+        assert np.isclose(result.psnr, 20 * np.log10(4e9) - 10 * np.log10(8e9**2 / 2))
+
+    def test_integer_difference_does_not_wrap_around(self):
+        res0 = IterationResult(outputs={"output": np.array([0, 1], dtype=np.uint64)})
+        res1 = IterationResult(outputs={"output": np.array([1, 1], dtype=np.uint64)})
+        result = PsnrCompareFunc(psnr_threshold=0.0)(res0, res1)["output"]
+        # max = 1 and MSE = 0.5, so PSNR = -10 * log10(0.5).
+        assert np.isclose(result.psnr, -10 * np.log10(0.5))
+
 
 class TestSnrCompareFunc:
     def test_identical_outputs(self):
@@ -693,6 +734,17 @@ class TestSnrCompareFunc:
     def test_threshold_fail(self):
         res0, res1 = _make_results([1.0, 2.0, 3.0], [1.1, 2.1, 3.1])
         assert not SnrCompareFunc(snr_threshold=1000.0)(res0, res1)["output"]
+
+    def test_integer_outputs_do_not_overflow(self):
+        # The squares of 4e9 do not fit in int64: signal power = 1.6e19 and noise power = 0.5.
+        res0 = IterationResult(
+            outputs={"output": np.array([4 * 10**9, 4 * 10**9], dtype=np.int64)}
+        )
+        res1 = IterationResult(
+            outputs={"output": np.array([4 * 10**9, 4 * 10**9 - 1], dtype=np.int64)}
+        )
+        result = SnrCompareFunc(snr_threshold=0.0)(res0, res1)["output"]
+        assert np.isclose(result.snr, 10 * np.log10(1.6e19 / 0.5))
 
     def test_zero_signal_snr(self):
         # Signal is all zeros: SNR = -inf, which is below any threshold -> fails.
