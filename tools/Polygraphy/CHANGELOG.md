@@ -22,6 +22,9 @@ Dates are in YYYY-MM-DD format.
   unless the model still refers to data in it that was not loaded.
 - Fixed `surgeon prune` and `inspect sparsity` using the wrong axis for batched MatMul
   weights and failing on a vector weight on the left.
+- Fixed `surgeon extract` omitting shapes that ONNX can infer when extracting intermediate
+  tensors with explicit data types. It now runs ONNX shape inference on the extracted model in
+  this case.
 
 
 ## v0.53.9 (2026-11-16)

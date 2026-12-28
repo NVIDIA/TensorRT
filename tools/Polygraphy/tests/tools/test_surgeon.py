@@ -17,6 +17,7 @@
 import os
 import tempfile
 
+import numpy as np
 import onnx
 from onnx import numpy_helper
 import onnx_graphsurgeon as gs
@@ -154,6 +155,42 @@ class TestSurgeonExtract:
             )
             onnx_model_sanity_check(outmodel.name)
             assert was_shape_inference_run(status, outmodel.name)
+
+    def test_explicit_metadata_sets_only_missing_output_shapes(
+        self, poly_surgeon_extract, tmp_path
+    ):
+        x = gs.Variable("x", dtype=np.float32, shape=(1,))
+        y = gs.Variable("y", dtype=np.float32, shape=(4,))
+        inner = gs.Variable("inner", dtype=np.float32, shape=(1,))
+        mid = gs.Variable("mid", dtype=np.float32)
+        out = gs.Variable("out", dtype=np.float32, shape=("K",))
+        graph = gs.Graph(
+            nodes=[
+                gs.Node("Relu", inputs=[x], outputs=[inner]),
+                gs.Node("Identity", inputs=[inner], outputs=[mid]),
+                gs.Node("Add", inputs=[mid, y], outputs=[out]),
+            ],
+            inputs=[x, y],
+            outputs=[out],
+        )
+        model = str(tmp_path / "model.onnx")
+        subgraph = str(tmp_path / "subgraph.onnx")
+        onnx.save(gs.export_onnx(graph), model)
+
+        poly_surgeon_extract(
+            [model, "-o", subgraph]
+            + ["--inputs", "x:[N]:float32", "y:[4]:float32"]
+            + ["--outputs", "out:float32", "mid:float32"]
+        )
+
+        onnx.checker.check_model(subgraph, full_check=True)
+        tensors = gs.import_onnx(onnx.load(subgraph)).tensors()
+        # `x` can be broadcast in the `Add`, so `mid` must be dynamic. It must not use the old shape of `inner`.
+        assert tensors["mid"].shape == ["N"]
+        # Everything else must be left as it was.
+        assert tensors["x"].shape == ["N"]
+        assert tensors["out"].shape == ["K"]
+        assert tensors["inner"].shape == [1]
 
     def test_fallback_shape_inference_no_onnx_shape_inference(
         self, poly_surgeon_extract, onnx_model_sanity_check

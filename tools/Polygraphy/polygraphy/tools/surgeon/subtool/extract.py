@@ -96,6 +96,39 @@ class Extract(BaseSurgeonSubtool):
                     missing.add(name, dtype, shape)
             return missing
 
+        # ONNX requires shapes for tensor outputs, but `--outputs` does not accept them.
+        def set_missing_output_shapes(model):
+            missing = {
+                out.name: out.type.tensor_type
+                for out in model.graph.output
+                if out.type.HasField("tensor_type")
+                and not out.type.tensor_type.HasField("shape")
+            }
+            if not missing:
+                return
+
+            # `infer_shapes` saves larger models to the disk and leaves a temporary file there, so skip them.
+            too_large = model.ByteSize() >= onnx_backend.loader.PROTOBUF_THRESHOLD
+            if not too_large:
+                # Shapes of intermediate tensors may be outdated if `--inputs` changed the input shapes, so ignore them.
+                inferred = copy.deepcopy(model)
+                inferred.graph.ClearField("value_info")
+                # ONNX-Runtime's shape inference may make dynamic dimensions static, so don't use it here.
+                inferred = onnx_backend.infer_shapes(inferred, allow_onnxruntime=False)
+                for out in inferred.graph.output:
+                    if out.name in missing and out.type.tensor_type.HasField("shape"):
+                        missing.pop(out.name).shape.CopyFrom(out.type.tensor_type.shape)
+            if missing:
+                reason = (
+                    "The extracted model is too large to run shape inference in memory."
+                    if too_large
+                    else "ONNX shape inference could not infer them. You may want to try `--force-fallback-shape-inference`, "
+                    "but this will cause dynamic dimensions to become static."
+                )
+                G_LOGGER.warning(
+                    f"Could not determine shapes for output tensors: {list(missing)}. The extracted model may not be valid.\n{reason}"
+                )
+
         model = super().load_model()
 
         user_input_metadata = (
@@ -148,7 +181,7 @@ class Extract(BaseSurgeonSubtool):
         ):
             G_LOGGER.info(
                 "Running shape inference to derive shapes and/or data types for `auto` arguments.\n"
-                "To avoid this, you can specify the shapes and data types explicitly."
+                "To avoid running it on the whole model, you can specify the shapes and data types explicitly."
             )
             model = self.arg_groups[OnnxInferShapesArgs].infer_shapes(model, force=True)
             graph, input_metadata, output_metadata = load_graph_and_io_meta(model)
@@ -212,4 +245,7 @@ class Extract(BaseSurgeonSubtool):
             )
 
         graph = onnx_backend.extract_subgraph(graph, input_metadata, output_metadata)
-        super().save_model(super().export_graph(graph))
+        model = super().export_graph(graph)
+        if user_output_metadata is not None:
+            set_missing_output_shapes(model)
+        super().save_model(model)
