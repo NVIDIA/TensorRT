@@ -156,8 +156,10 @@ class TestSurgeonExtract:
             onnx_model_sanity_check(outmodel.name)
             assert was_shape_inference_run(status, outmodel.name)
 
+    # The old shape of `inner` must be ignored both when it is an intermediate tensor and when it is an output.
+    @pytest.mark.parametrize("extra_outputs", [[], ["inner:float32"]])
     def test_explicit_metadata_sets_only_missing_output_shapes(
-        self, poly_surgeon_extract, tmp_path
+        self, poly_surgeon_extract, tmp_path, extra_outputs
     ):
         x = gs.Variable("x", dtype=np.float32, shape=(1,))
         y = gs.Variable("y", dtype=np.float32, shape=(4,))
@@ -181,6 +183,7 @@ class TestSurgeonExtract:
             [model, "-o", subgraph]
             + ["--inputs", "x:[N]:float32", "y:[4]:float32"]
             + ["--outputs", "out:float32", "mid:float32"]
+            + extra_outputs
         )
 
         onnx.checker.check_model(subgraph, full_check=True)

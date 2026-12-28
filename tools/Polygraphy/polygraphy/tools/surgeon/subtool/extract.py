@@ -110,9 +110,13 @@ class Extract(BaseSurgeonSubtool):
             # `infer_shapes` saves larger models to the disk and leaves a temporary file there, so skip them.
             too_large = model.ByteSize() >= onnx_backend.loader.PROTOBUF_THRESHOLD
             if not too_large:
-                # Shapes of intermediate tensors may be outdated if `--inputs` changed the input shapes, so ignore them.
+                # Shapes of tensors other than inputs may be outdated if `--inputs` changed the input shapes, so ignore them.
                 inferred = copy.deepcopy(model)
                 inferred.graph.ClearField("value_info")
+                input_names = {inp.name for inp in inferred.graph.input}
+                for out in inferred.graph.output:
+                    if out.name not in input_names and out.type.HasField("tensor_type"):
+                        out.type.tensor_type.ClearField("shape")
                 # ONNX-Runtime's shape inference may make dynamic dimensions static, so don't use it here.
                 inferred = onnx_backend.infer_shapes(inferred, allow_onnxruntime=False)
                 for out in inferred.graph.output:
