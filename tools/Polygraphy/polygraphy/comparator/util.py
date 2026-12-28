@@ -39,6 +39,39 @@ def cast_up(buffer):
     return buffer
 
 
+def subtract(lhs, rhs):
+    """
+    Computes ``lhs - rhs`` after casting both to a type in which the difference cannot overflow.
+
+    Integer differences can exceed the range of their type: in ``int32``, ``-1 - 2147483647`` wraps
+    around to ``-2147483648``, and in ``uint64``, ``0 - 1`` wraps around to ``18446744073709551615``.
+    ``int32`` is computed in ``int64``. There is no wider integer type for ``int64`` and ``uint64``,
+    so they are computed in ``float64``, which is exact for differences up to 2**53.
+    """
+    lhs, rhs = cast_up(lhs), cast_up(rhs)
+    dtypes = {util.array.dtype(lhs), util.array.dtype(rhs)}
+    wider_dtype = None
+    if dtypes & {DataType.INT64, DataType.UINT64}:
+        wider_dtype = DataType.FLOAT64
+    elif DataType.INT32 in dtypes:
+        wider_dtype = DataType.INT64
+
+    if wider_dtype is not None:
+        lhs = util.array.cast(lhs, wider_dtype)
+        rhs = util.array.cast(rhs, wider_dtype)
+    return util.array.subtract(lhs, rhs)
+
+
+def square(buffer):
+    """
+    Squares a buffer, casting integers to ``float64`` first since their squares can overflow.
+    """
+    buffer = cast_up(buffer)
+    if not util.array.dtype(buffer).is_floating:
+        buffer = util.array.cast(buffer, DataType.FLOAT64)
+    return util.array.power(buffer, 2)
+
+
 def use_higher_precision(func):
     """
     Decorator that will cast the input numpy buffer(s) to a higher precision before computation.

@@ -5,6 +5,10 @@ Dates are in YYYY-MM-DD format.
 
 ## vNext
 ### Fixed
+- Fixed `SimpleCompareFunc`, `L2CompareFunc`, `PsnrCompareFunc` and `SnrCompareFunc` computing wrong differences
+  for `int32`, `int64` and `uint64` outputs when the difference or its square overflowed, which could make
+  outputs that differ pass, e.g. `int32` `-1` and `2147483647`. Differences are now computed in `int64` for
+  `int32` and in `float64` for `int64` and `uint64`, and integers are squared in `float64`.
 - Fixed `DataLoader` replacing fixed NumPy integer dimensions with default dimensions
   when generating inputs.
 - Fixed `util.array.pad` padding PyTorch tensors on the wrong side of each axis. The pre and post
