@@ -130,6 +130,22 @@ class Extract(BaseSurgeonSubtool):
                         out.type.tensor_type.ClearField("shape")
                 # ONNX-Runtime's shape inference may make dynamic dimensions static, so don't use it here.
                 inferred = onnx_backend.infer_shapes(inferred, allow_onnxruntime=False)
+                # ONNX cannot infer some data types, e.g. of custom op outputs, but may need them to infer other shapes.
+                # Use the old data types only for those, since `--inputs` may have changed the input data types too.
+                inferred_names = {tensor.name for tensor in inferred.graph.value_info}
+                dtype_only = [
+                    copy.deepcopy(tensor)
+                    for tensor in model.graph.value_info
+                    if tensor.name not in inferred_names
+                    and tensor.type.HasField("tensor_type")
+                ]
+                if dtype_only:
+                    for tensor in dtype_only:
+                        tensor.type.tensor_type.ClearField("shape")
+                    inferred.graph.value_info.extend(dtype_only)
+                    inferred = onnx_backend.infer_shapes(
+                        inferred, allow_onnxruntime=False
+                    )
                 for out in inferred.graph.output:
                     if out.name in missing and out.type.tensor_type.HasField("shape"):
                         missing.pop(out.name).shape.CopyFrom(out.type.tensor_type.shape)

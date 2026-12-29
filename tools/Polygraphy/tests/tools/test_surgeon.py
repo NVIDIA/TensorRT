@@ -246,6 +246,46 @@ class TestSurgeonExtract:
         # Names that come from inputs must be kept.
         assert tensors["same"].shape == ["unk__1"]
 
+    # ONNX cannot infer the data type of `scale`, but it needs it to infer the shape of `mid`.
+    def test_missing_output_shapes_use_dtypes_onnx_cannot_infer(
+        self, poly_surgeon_extract, tmp_path
+    ):
+        x = gs.Variable("x", dtype=np.int8, shape=(1, 3))
+        inner = gs.Variable("inner", dtype=np.int8, shape=(1, 3))
+        same = gs.Variable("same", dtype=np.int8)
+        scale = gs.Variable("scale", dtype=np.float32, shape=(1,))
+        scale_copy = gs.Variable("scale_copy", dtype=np.float32)
+        mid = gs.Variable("mid", dtype=np.float32)
+        graph = gs.Graph(
+            nodes=[
+                gs.Node("Identity", inputs=[x], outputs=[inner]),
+                gs.Node("Identity", inputs=[inner], outputs=[same]),
+                gs.Node("CustomScale", domain="custom", inputs=[x], outputs=[scale]),
+                gs.Node("Identity", inputs=[scale], outputs=[scale_copy]),
+                gs.Node("DequantizeLinear", inputs=[x, scale], outputs=[mid]),
+            ],
+            inputs=[x],
+            outputs=[same, scale_copy, mid],
+            # `DequantizeLinear` depends on the data type of `scale` since opset 19.
+            opset=21,
+        )
+        model = str(tmp_path / "model.onnx")
+        subgraph = str(tmp_path / "subgraph.onnx")
+        onnx.save(gs.export_onnx(graph), model)
+
+        poly_surgeon_extract(
+            [model, "-o", subgraph]
+            + ["--inputs", "x:[N,3]:uint8"]
+            + ["--outputs", "same:uint8", "scale_copy:float32", "mid:float32"]
+        )
+
+        tensors = gs.import_onnx(onnx.load(subgraph)).tensors()
+        assert tensors["mid"].shape == ["N", 3]
+        # The old data type of `inner` must be ignored, since `--inputs` changed the one of `x`.
+        assert tensors["same"].shape == ["N", 3]
+        # The old shape of `scale` must still be ignored.
+        assert tensors["scale_copy"].shape is None
+
     def test_fallback_shape_inference_no_onnx_shape_inference(
         self, poly_surgeon_extract, onnx_model_sanity_check
     ):
