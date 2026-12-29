@@ -222,6 +222,9 @@ __global__ void EfficientNMS(EfficientNMSParameters param, const int* topNumData
     // Iterate through all boxes to NMS against.
     for (int i = 0; i < numSelectedBoxes; i++)
     {
+        // Every thread must have read the previous iteration's blockState before this iteration's lead thread
+        // rewrites it.
+        __syncthreads();
         int tile = i / tileSize;
 
         if (boxIdx[tile] == i)
