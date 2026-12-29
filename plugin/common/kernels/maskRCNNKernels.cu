@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: Copyright (c) 1993-2024 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright (c) 1993-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
  * SPDX-License-Identifier: Apache-2.0
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -2186,10 +2186,10 @@ __global__ void decode_bboxes_kernel(int samples, const void* anchors, const voi
             // cy, cx, h, w
             /*BBOX cur_anchor_cyxhw;*/
 
-            float cur_anchor_h = (cur_anchor_yxyx.y2 - cur_anchor_yxyx.y1 + 1.0);
-            float cur_anchor_w = (cur_anchor_yxyx.x2 - cur_anchor_yxyx.x1 + 1.0); // w
-            float cur_anchor_yc = cur_anchor_yxyx.y1 + cur_anchor_h * 0.5;        // cy
-            float cur_anchor_xc = cur_anchor_yxyx.x1 + cur_anchor_w * 0.5;        // cx
+            float cur_anchor_h = (cur_anchor_yxyx.y2 - cur_anchor_yxyx.y1 + 1.0f);
+            float cur_anchor_w = (cur_anchor_yxyx.x2 - cur_anchor_yxyx.x1 + 1.0f); // w
+            float cur_anchor_yc = cur_anchor_yxyx.y1 + cur_anchor_h * 0.5f;        // cy
+            float cur_anchor_xc = cur_anchor_yxyx.x1 + cur_anchor_w * 0.5f;        // cx
 
             DELTA cur_delta = delta_in[blockOffset + cur_id];
 
@@ -2208,16 +2208,16 @@ __global__ void decode_bboxes_kernel(int samples, const void* anchors, const voi
             float decoded_box_h = expf(cur_delta.logdh) * cur_anchor_h;
             float decoded_box_w = expf(cur_delta.logdw) * cur_anchor_w;
 
-            float decoded_box_ymin = decoded_box_yc - 0.5 * decoded_box_h;
-            float decoded_box_xmin = decoded_box_xc - 0.5 * decoded_box_w;
-            float decoded_box_ymax = decoded_box_ymin + decoded_box_h - 1.0;
-            float decoded_box_xmax = decoded_box_xmin + decoded_box_w - 1.0;
+            float decoded_box_ymin = decoded_box_yc - 0.5f * decoded_box_h;
+            float decoded_box_xmin = decoded_box_xc - 0.5f * decoded_box_w;
+            float decoded_box_ymax = decoded_box_ymin + decoded_box_h - 1.0f;
+            float decoded_box_xmax = decoded_box_xmin + decoded_box_w - 1.0f;
 
             // clip bbox: a more precision clip method based on real window could be implemented
-            decoded_box_ymin = dMAX(dMIN(decoded_box_ymin, inputHeight - 1.0), 0.0);
-            decoded_box_xmin = dMAX(dMIN(decoded_box_xmin, inputWidth - 1.0), 0.0);
-            decoded_box_ymax = dMAX(dMIN(decoded_box_ymax, inputHeight - 1.0), 0.0);
-            decoded_box_xmax = dMAX(dMIN(decoded_box_xmax, inputWidth - 1.0), 0.0);
+            decoded_box_ymin = dMAX(dMIN(decoded_box_ymin, inputHeight - 1.0f), 0.0f);
+            decoded_box_xmin = dMAX(dMIN(decoded_box_xmin, inputWidth - 1.0f), 0.0f);
+            decoded_box_ymax = dMAX(dMIN(decoded_box_ymax, inputHeight - 1.0f), 0.0f);
+            decoded_box_xmax = dMAX(dMIN(decoded_box_xmax, inputWidth - 1.0f), 0.0f);
 
             bbox_out[blockOffset + cur_id].y1 = decoded_box_ymin;
             bbox_out[blockOffset + cur_id].x1 = decoded_box_xmin;
@@ -2249,10 +2249,10 @@ __global__ void decode_bboxes_kernel_half(int samples, const void* anchors, cons
             // convert yxyx -> cyxhw
             // cy, cx, h, w
 
-            float cur_anchor_h = (cur_anchor_yxyx.y2 - cur_anchor_yxyx.y1 + 1.0);
-            float cur_anchor_w = (cur_anchor_yxyx.x2 - cur_anchor_yxyx.x1 + 1.0); // w
-            float cur_anchor_yc = cur_anchor_yxyx.y1 + cur_anchor_h * 0.5;        // cy
-            float cur_anchor_xc = cur_anchor_yxyx.x1 + cur_anchor_w * 0.5;        // cx
+            float cur_anchor_h = (cur_anchor_yxyx.y2 - cur_anchor_yxyx.y1 + 1.0f);
+            float cur_anchor_w = (cur_anchor_yxyx.x2 - cur_anchor_yxyx.x1 + 1.0f); // w
+            float cur_anchor_yc = cur_anchor_yxyx.y1 + cur_anchor_h * 0.5f;        // cy
+            float cur_anchor_xc = cur_anchor_yxyx.x1 + cur_anchor_w * 0.5f;        // cx
 
             DELTA_HALF cur_delta_half = delta_in[blockOffset + cur_id];
             DELTA cur_delta;
@@ -2276,16 +2276,16 @@ __global__ void decode_bboxes_kernel_half(int samples, const void* anchors, cons
             float decoded_box_h = expf(cur_delta.logdh) * cur_anchor_h;
             float decoded_box_w = expf(cur_delta.logdw) * cur_anchor_w;
 
-            float decoded_box_ymin = decoded_box_yc - 0.5 * decoded_box_h;
-            float decoded_box_xmin = decoded_box_xc - 0.5 * decoded_box_w;
-            float decoded_box_ymax = decoded_box_ymin + decoded_box_h - 1.0;
-            float decoded_box_xmax = decoded_box_xmin + decoded_box_w - 1.0;
+            float decoded_box_ymin = decoded_box_yc - 0.5f * decoded_box_h;
+            float decoded_box_xmin = decoded_box_xc - 0.5f * decoded_box_w;
+            float decoded_box_ymax = decoded_box_ymin + decoded_box_h - 1.0f;
+            float decoded_box_xmax = decoded_box_xmin + decoded_box_w - 1.0f;
 
             // clip bbox: a more precision clip method based on real window could be implemented
-            decoded_box_ymin = dMAX(dMIN(decoded_box_ymin, inputHeight - 1.0), 0.0);
-            decoded_box_xmin = dMAX(dMIN(decoded_box_xmin, inputWidth - 1.0), 0.0);
-            decoded_box_ymax = dMAX(dMIN(decoded_box_ymax, inputHeight - 1.0), 0.0);
-            decoded_box_xmax = dMAX(dMIN(decoded_box_xmax, inputWidth - 1.0), 0.0);
+            decoded_box_ymin = dMAX(dMIN(decoded_box_ymin, inputHeight - 1.0f), 0.0f);
+            decoded_box_xmin = dMAX(dMIN(decoded_box_xmin, inputWidth - 1.0f), 0.0f);
+            decoded_box_ymax = dMAX(dMIN(decoded_box_ymax, inputHeight - 1.0f), 0.0f);
+            decoded_box_xmax = dMAX(dMIN(decoded_box_xmax, inputWidth - 1.0f), 0.0f);
 
             bbox_out[blockOffset + cur_id].y1 = __float2half(decoded_box_ymin);
             bbox_out[blockOffset + cur_id].x1 = __float2half(decoded_box_xmin);
@@ -2754,8 +2754,8 @@ __global__ void roiAlignHalfCenter_kernel(int featureCount, int roiCount,
         const int yy = itemIdx / poolDims.y;
         const int xx = itemIdx % poolDims.x;
 
-        const float ySample = dMIN(dMAX(yStart + yDelta * (yy + 0.5), 0.0f), srcDims.y - 1.0f);
-        const float xSample = dMIN(dMAX(xStart + xDelta * (xx + 0.5), 0.0f), srcDims.x - 1.0f);
+        const float ySample = dMIN(dMAX(yStart + yDelta * (yy + 0.5f), 0.0f), srcDims.y - 1.0f);
+        const float xSample = dMIN(dMAX(xStart + xDelta * (xx + 0.5f), 0.0f), srcDims.x - 1.0f);
 
         Tfeat result = interpolateBilinear<Tfeat>(src, srcDims, ySample, xSample);
 
@@ -2868,8 +2868,8 @@ __global__ void roiAlignHalfCenter_kernel<__half, __half>(int featureCount, int 
         const int yy = itemIdx / poolDims.y;
         const int xx = itemIdx % poolDims.x;
 
-        const float ySample = dMIN(dMAX(yStart + yDelta * (yy + 0.5), 0.0f), srcDims.y - 1.0f);
-        const float xSample = dMIN(dMAX(xStart + xDelta * (xx + 0.5), 0.0f), srcDims.x - 1.0f);
+        const float ySample = dMIN(dMAX(yStart + yDelta * (yy + 0.5f), 0.0f), srcDims.y - 1.0f);
+        const float xSample = dMIN(dMAX(xStart + xDelta * (xx + 0.5f), 0.0f), srcDims.x - 1.0f);
 
         __half result = interpolateBilinear<__half>(src, srcDims, ySample, xSample);
 

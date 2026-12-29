@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: Copyright (c) 1993-2024 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright (c) 1993-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
  * SPDX-License-Identifier: Apache-2.0
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -57,7 +57,7 @@ __global__ void cropAndResizeKernel(const int nthreads, const T* image_ptr, cons
             (crop_width > 1) ? (x2 - x1) * (image_width - 1) / (crop_width - 1) : 0;
         const float in_y = (crop_height > 1)
                             ? y1 * (image_height - 1) + y * height_scale
-                            : 0.5 * (y1 + y2) * (image_height - 1);
+                            : 0.5f * (y1 + y2) * (image_height - 1);
 
         if (in_y < 0 || in_y > image_height - 1)
         {
@@ -67,7 +67,7 @@ __global__ void cropAndResizeKernel(const int nthreads, const T* image_ptr, cons
 
         const float in_x = (crop_width > 1)
                            ? x1 * (image_width - 1) + x * width_scale
-                           : 0.5 * (x1 + x2) * (image_width - 1);
+                           : 0.5f * (x1 + x2) * (image_width - 1);
 
         if (in_x < 0 || in_x > image_width - 1)
         {
