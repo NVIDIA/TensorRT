@@ -286,6 +286,40 @@ class TestSurgeonExtract:
         # The old shape of `scale` must still be ignored.
         assert tensors["scale_copy"].shape is None
 
+    def test_missing_output_shapes_use_sequence_dtypes(
+        self, poly_surgeon_extract, tmp_path
+    ):
+        x = gs.Variable("x", dtype=np.int8, shape=(1, 3))
+        seq = gs.Variable("seq", dtype=np.float32, type="sequence_type")
+        if seq.copy().type != "sequence_type":
+            pytest.skip("This ONNX-GraphSurgeon loses the sequence type in copies")
+        index = gs.Constant("index", np.array(0, dtype=np.int64))
+        # This must not have a data type, so that ONNX needs the one of `seq`.
+        scale = gs.Variable("scale")
+        mid = gs.Variable("mid", dtype=np.float32)
+        graph = gs.Graph(
+            nodes=[
+                gs.Node("CustomSequence", domain="custom", inputs=[x], outputs=[seq]),
+                gs.Node("SequenceAt", inputs=[seq, index], outputs=[scale]),
+                gs.Node("DequantizeLinear", inputs=[x, scale], outputs=[mid]),
+            ],
+            inputs=[x],
+            outputs=[mid],
+            opset=21,
+        )
+        model = str(tmp_path / "model.onnx")
+        subgraph = str(tmp_path / "subgraph.onnx")
+        onnx.save(gs.export_onnx(graph), model)
+
+        poly_surgeon_extract(
+            [model, "-o", subgraph]
+            + ["--inputs", "x:[N,3]:int8"]
+            + ["--outputs", "mid:float32"]
+        )
+
+        tensors = gs.import_onnx(onnx.load(subgraph)).tensors()
+        assert tensors["mid"].shape == ["N", 3]
+
     def test_fallback_shape_inference_no_onnx_shape_inference(
         self, poly_surgeon_extract, onnx_model_sanity_check
     ):

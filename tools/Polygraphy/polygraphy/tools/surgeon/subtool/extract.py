@@ -96,8 +96,18 @@ class Extract(BaseSurgeonSubtool):
                     missing.add(name, dtype, shape)
             return missing
 
+        # `Graph.subgraphs()` requires ONNX-GraphSurgeon 0.4.0, so this uses the ONNX model instead.
+        def get_tensor_names(onnx_graph):
+            names = {t.name for t in (*onnx_graph.input, *onnx_graph.output)}
+            for node in onnx_graph.node:
+                names.update(node.input, node.output)
+                for attr in node.attribute:
+                    for subgraph in (attr.g, *attr.graphs):
+                        names |= get_tensor_names(subgraph)
+            return names
+
         # ONNX requires shapes for tensor outputs, but `--outputs` does not accept them.
-        def set_missing_output_shapes(model, graph):
+        def set_missing_output_shapes(model):
             missing = {
                 out.name: out.type.tensor_type
                 for out in model.graph.output
@@ -113,11 +123,7 @@ class Extract(BaseSurgeonSubtool):
                 # Shapes of tensors other than inputs may be outdated if `--inputs` changed the input shapes, so ignore them.
                 inferred = copy.deepcopy(model)
                 # Keep them under an unused name, so that ONNX does not use their dimension names for new dimensions.
-                used_names = {
-                    name
-                    for g in (graph, *graph.subgraphs(recursive=True))
-                    for name in g.tensors()
-                }
+                used_names = get_tensor_names(model.graph)
                 ignored_name = "polygraphy_ignored_shape"
                 while ignored_name in used_names:
                     ignored_name += "_"
@@ -137,11 +143,15 @@ class Extract(BaseSurgeonSubtool):
                     copy.deepcopy(tensor)
                     for tensor in model.graph.value_info
                     if tensor.name not in inferred_names
-                    and tensor.type.HasField("tensor_type")
+                    and tensor.type.WhichOneof("value")
+                    in ("tensor_type", "sequence_type")
                 ]
                 if dtype_only:
                     for tensor in dtype_only:
-                        tensor.type.tensor_type.ClearField("shape")
+                        tensor_type = tensor.type
+                        if tensor_type.HasField("sequence_type"):
+                            tensor_type = tensor_type.sequence_type.elem_type
+                        tensor_type.tensor_type.ClearField("shape")
                     inferred.graph.value_info.extend(dtype_only)
                     inferred = onnx_backend.infer_shapes(
                         inferred, allow_onnxruntime=False
@@ -278,5 +288,5 @@ class Extract(BaseSurgeonSubtool):
         graph = onnx_backend.extract_subgraph(graph, input_metadata, output_metadata)
         model = super().export_graph(graph)
         if user_output_metadata is not None:
-            set_missing_output_shapes(model, graph)
+            set_missing_output_shapes(model)
         super().save_model(model)
