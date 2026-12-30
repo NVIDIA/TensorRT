@@ -51,6 +51,14 @@ class TestTopK:
         assert util.array.equal(top_k["x"], array_type([4, 3, 2, 1, 0]))
         assert util.array.equal(top_k["y"], array_type([4, 3]))
 
+    def test_applies_to_bool_output(self, array_type):
+        scores = array_type([0.1, 0.9, 0.5], dtype=np.float32)
+        mask = array_type([False, True, True], dtype=np.bool_)
+        func = TopKPostprocessFunc(k=2)
+        top_k = func(IterationResult({"scores": scores, "mask": mask}))
+        assert util.array.equal(top_k["scores"], array_type([1, 2]))
+        assert util.array.equal(top_k["mask"], array_type([1, 2]))
+
     def test_per_output_top_k_axis(self, array_type):
         arr = array_type([[5, 6, 5], [6, 5, 6]], dtype=np.float32)
         func = TopKPostprocessFunc(k={"": (1, 0), "y": (1, 1)})

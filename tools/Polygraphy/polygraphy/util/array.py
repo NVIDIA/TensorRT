@@ -1041,13 +1041,30 @@ def topk():
     """
 
     def numpy_impl(obj, k, axis):
+        if obj.dtype == np.bool_:
+            # NumPy cannot negate booleans. In int8, True (1) still sorts above False (0).
+            values, indices = numpy_impl(obj.astype(np.int8), k, axis)
+            return values.astype(np.bool_), indices
+
         # NumPy doesn't have a Top K implementation
         indices = np.argsort(-obj, axis=axis, kind="stable")
+        if np.issubdtype(obj.dtype, np.floating):
+            # argsort puts NaN last, so it would never be selected. Rank NaN highest instead,
+            # as torch.topk does, so that both backends return the same indices.
+            not_nan = ~np.isnan(np.take_along_axis(obj, indices, axis=axis))
+            indices = np.take_along_axis(
+                indices, np.argsort(not_nan, axis=axis, kind="stable"), axis=axis
+            )
         axis_len = indices.shape[axis]
         indices = np.take(indices, np.arange(0, builtins.min(k, axis_len)), axis=axis)
         return np.take_along_axis(obj, indices, axis=axis), indices
 
     def torch_impl(obj, k, axis):
+        if obj.dtype == torch.bool:
+            # torch.topk does not support bool. In uint8, True (1) still sorts above False (0).
+            values, indices = torch_impl(obj.to(torch.uint8), k, axis)
+            return values.to(torch.bool), indices
+
         axis_len = obj.shape[axis]
 
         # Top K has no implementation for float16 in torch-cpu, so
