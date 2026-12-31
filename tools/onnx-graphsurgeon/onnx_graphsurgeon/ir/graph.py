@@ -1340,6 +1340,7 @@ class Graph(object):
                     error_ok=error_ok,
                     flatten_subgraphs=flatten_subgraphs,
                     size_threshold=size_threshold,
+                    should_exclude_node=should_exclude_node,
                     recurse_functions=False,  # Functions are folded later
                 )
 
