@@ -47,10 +47,19 @@ class SparsityPruner:
         self.sparse_tensors = set()
         self.weights_skip = set()
 
+    @staticmethod
+    def _resolve_axis(axis, rank):
+        # MatMul axes are relative to the end. A vector on either side
+        # contracts along its only dimension.
+        if axis < 0:
+            return 0 if rank == 1 else rank + axis
+        return axis
+
     # Look back through Q/DQ/Cast nodes
     def __tensor(self, t, axis):
         if t in self.w_name2obj:
             G_LOGGER.super_verbose(f"Tracking weight: ({t})")
+            axis = self._resolve_axis(axis, len(self.w_name2obj[t].dims))
             self.prune_infos[t] = PruneInfo(t, axis)
             return
 
@@ -86,7 +95,8 @@ class SparsityPruner:
                 for attr in producer.attribute:
                     if attr.name == "perm":
                         perm = list(attr.ints)
-                        new_axis = perm.index(axis)
+                        # Output axis i comes from input axis perm[i].
+                        new_axis = perm[self._resolve_axis(axis, len(perm))]
                         G_LOGGER.ultra_verbose(
                             f"attribute <perm> is {perm}, axis {axis} -> {new_axis}"
                         )
@@ -109,10 +119,9 @@ class SparsityPruner:
 
     def __matmul(self, node):
         assert node.op_type == "MatMul"
-        a = node.input[0]
-        b = node.input[1]
-        self.__tensor(a, 1)
-        self.__tensor(b, 0)
+        # [..., M, K] @ [..., K, N] contracts along K, regardless of batch rank.
+        self.__tensor(node.input[0], -1)
+        self.__tensor(node.input[1], -2)
 
     def __gemm(self, node):
         assert node.op_type == "Gemm"
