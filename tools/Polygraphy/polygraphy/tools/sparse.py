@@ -86,7 +86,8 @@ class SparsityPruner:
                 for attr in producer.attribute:
                     if attr.name == "perm":
                         perm = list(attr.ints)
-                        new_axis = perm.index(axis)
+                        # Axis `i` of the output is axis `perm[i]` of the input
+                        new_axis = perm[axis]
                         G_LOGGER.ultra_verbose(
                             f"attribute <perm> is {perm}, axis {axis} -> {new_axis}"
                         )
