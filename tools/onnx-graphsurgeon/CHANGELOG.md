@@ -12,6 +12,7 @@ Dates are in YYYY-MM-DD format.
 - Fixed local function overload tags being dropped during ONNX import, `toposort()`, and export, and when copying `Node` and `Function` instances.
 - Fixed sparse graph inputs and outputs losing their shapes during ONNX round-trips
   and their sparse tensor type when copying a graph.
+- Fixed `Graph.fold_constants(partitioning="basic")` raising `RecursionError` when inference fails in a partition. The partition is now left unfolded.
 - Fixed a `TypeError` when importing a model containing a local function with a `GRAPH`-typed attribute default value.
 - Fixed `RecursionError` in `Graph.toposort()` when the graph contains both a local function and a
   node with a subgraph (`If`/`Loop`/`Scan`). Also, functions used only inside the subgraphs of another
