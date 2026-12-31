@@ -19,7 +19,7 @@ import numpy as np
 import onnx
 import pytest
 
-from polygraphy.tools.sparse import PruneInfo, process_tensor
+from polygraphy.tools.sparse import PruneInfo, SparsityPruner, process_tensor
 
 BF16_TWO = 0x4000  # 2.0 in BF16. Its low byte is zero, but the value is not.
 
@@ -68,6 +68,55 @@ STORAGE = pytest.mark.parametrize(
 LAYOUTS = pytest.mark.parametrize(
     "dims, axis", [([8, 3], 0), ([3, 8], 1)], ids=["pstride3", "pstride1"]
 )
+
+
+def matmul_model(weights, left, perm=None):
+    nodes = []
+    weight = "w"
+    shape = weights.shape
+    if perm is not None:
+        nodes.append(onnx.helper.make_node("Transpose", ["w"], ["wt"], perm=perm))
+        weight = "wt"
+        shape = weights.transpose(perm).shape
+    inputs = [weight, "x"] if left else ["x", weight]
+    nodes.append(onnx.helper.make_node("MatMul", inputs, ["y"]))
+    # Multiplication by an 8x8 matrix preserves the shapes used below.
+    graph = onnx.helper.make_graph(
+        nodes,
+        "matmul",
+        [onnx.helper.make_tensor_value_info("x", onnx.TensorProto.FLOAT, [8, 8])],
+        [onnx.helper.make_tensor_value_info("y", onnx.TensorProto.FLOAT, shape)],
+        initializer=[onnx.numpy_helper.from_array(weights, "w")],
+    )
+    return onnx.helper.make_model(graph)
+
+
+class TestMatMulSparsity:
+    @pytest.mark.parametrize("left", [False, True])
+    @pytest.mark.parametrize("dims", [(8,), (8, 8), (4, 8, 8), (2, 3, 8, 8)])
+    def test_prune_along_k(self, left, dims):
+        weights = np.arange(1, np.prod(dims) + 1, dtype=np.float32).reshape(dims)
+        pruned = SparsityPruner(matmul_model(weights, left)).prune()
+        result = onnx.numpy_helper.to_array(pruned.graph.initializer[0])
+        k_axis = -1 if left or len(dims) == 1 else -2
+        groups = np.moveaxis(result, k_axis, -1).reshape(-1, 4)
+        assert np.all(np.count_nonzero(groups, axis=1) == 2)
+
+    @pytest.mark.parametrize("left, k_axis, wrong_axis", [(True, 2, 1), (False, 1, 0)])
+    def test_check_distinguishes_k_from_other_axes(self, left, k_axis, wrong_axis):
+        for axis in (k_axis, wrong_axis):
+            weights = make_2_4_sparse((4, 8, 8), axis)
+            pruner = SparsityPruner(matmul_model(weights, left))
+            pruner.check()
+            assert ("w" in pruner.sparse_tensors) == (axis == k_axis)
+
+    @pytest.mark.parametrize("perm", [(0, 2, 1), (1, 2, 0)])
+    def test_check_transposed_weight(self, perm):
+        # Both permutations put the last initializer axis at K in [batch, K, N].
+        weights = make_2_4_sparse((8, 8, 8), axis=2)
+        pruner = SparsityPruner(matmul_model(weights, left=False, perm=perm))
+        pruner.check()
+        assert "w" in pruner.sparse_tensors
 
 
 class TestBF16SparsityCheck:
