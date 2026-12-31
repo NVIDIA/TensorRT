@@ -17,11 +17,13 @@
 import os
 import tempfile
 
+import numpy as np
 import onnx
 from onnx import numpy_helper
 import onnx_graphsurgeon as gs
 import pytest
 from polygraphy import util
+from polygraphy.backend import onnx as onnx_backend
 from polygraphy.backend.onnx import util as onnx_util
 from polygraphy.tools.sparse import SparsityPruner
 from tests.helper import is_file_non_empty
@@ -154,6 +156,222 @@ class TestSurgeonExtract:
             )
             onnx_model_sanity_check(outmodel.name)
             assert was_shape_inference_run(status, outmodel.name)
+
+    # The old shape of `inner` must be ignored both when it is an intermediate tensor and when it is an output,
+    # and also when it has the name that `extract` prefers for ignored shapes.
+    @pytest.mark.parametrize(
+        "inner_name, extra_outputs",
+        [
+            ("inner", []),
+            ("inner", ["inner:float32"]),
+            ("polygraphy_ignored_shape", []),
+        ],
+    )
+    def test_explicit_metadata_sets_only_missing_output_shapes(
+        self, poly_surgeon_extract, tmp_path, inner_name, extra_outputs
+    ):
+        x = gs.Variable("x", dtype=np.float32, shape=(1,))
+        y = gs.Variable("y", dtype=np.float32, shape=(4,))
+        inner = gs.Variable(inner_name, dtype=np.float32, shape=(1,))
+        mid = gs.Variable("mid", dtype=np.float32)
+        out = gs.Variable("out", dtype=np.float32, shape=("K",))
+        graph = gs.Graph(
+            nodes=[
+                gs.Node("Relu", inputs=[x], outputs=[inner]),
+                gs.Node("Identity", inputs=[inner], outputs=[mid]),
+                gs.Node("Add", inputs=[mid, y], outputs=[out]),
+            ],
+            inputs=[x, y],
+            outputs=[out],
+        )
+        model = str(tmp_path / "model.onnx")
+        subgraph = str(tmp_path / "subgraph.onnx")
+        onnx.save(gs.export_onnx(graph), model)
+
+        poly_surgeon_extract(
+            [model, "-o", subgraph]
+            + ["--inputs", "x:[N]:float32", "y:[4]:float32"]
+            + ["--outputs", "mid:float32", "out:float32"]
+            + extra_outputs
+        )
+
+        onnx.checker.check_model(subgraph, full_check=True)
+        tensors = gs.import_onnx(onnx.load(subgraph)).tensors()
+        # `x` can be broadcast in the `Add`, so `mid` must be dynamic. It must not use the old shape of `inner`.
+        assert tensors["mid"].shape == ["N"]
+        # Everything else must be left as it was.
+        assert tensors["x"].shape == ["N"]
+        assert tensors["out"].shape == ["K"]
+        assert tensors[inner_name].shape == [1]
+
+    # ONNX names new dimensions `unk__0`, `unk__1`, etc., so a model may already contain such names.
+    @pytest.mark.parametrize("extra_outputs", [[], ["old:int64"]])
+    def test_missing_output_shapes_do_not_reuse_dim_names(
+        self, poly_surgeon_extract, tmp_path, extra_outputs
+    ):
+        x = gs.Variable("x", dtype=np.float32, shape=("unk__1",))
+        y = gs.Variable("y", dtype=np.float32, shape=("M",))
+        mid = gs.Variable("mid", dtype=np.int64)
+        mid_copy = gs.Variable("mid_copy", dtype=np.int64)
+        same = gs.Variable("same", dtype=np.float32)
+        old = gs.Variable("old", dtype=np.int64, shape=(1, "unk__0"))
+        out = gs.Variable("out", dtype=np.int64, shape=(1, "K"))
+        graph = gs.Graph(
+            nodes=[
+                gs.Node("NonZero", inputs=[x], outputs=[mid]),
+                gs.Node("Identity", inputs=[mid], outputs=[mid_copy]),
+                gs.Node("Identity", inputs=[x], outputs=[same]),
+                gs.Node("NonZero", inputs=[y], outputs=[old]),
+                gs.Node("Identity", inputs=[old], outputs=[out]),
+            ],
+            inputs=[x, y],
+            outputs=[out],
+        )
+        model = str(tmp_path / "model.onnx")
+        subgraph = str(tmp_path / "subgraph.onnx")
+        onnx.save(gs.export_onnx(graph), model)
+
+        poly_surgeon_extract(
+            [model, "-o", subgraph]
+            + ["--inputs", "x:[unk__1]:float32", "y:[M]:float32"]
+            + ["--outputs", "out:int64", "mid:int64", "mid_copy:int64", "same:float32"]
+            + extra_outputs
+        )
+
+        onnx.checker.check_model(subgraph, full_check=True)
+        tensors = gs.import_onnx(onnx.load(subgraph)).tensors()
+        assert tensors["old"].shape == [1, "unk__0"]
+        # The dimension of `mid` is independent of all the others, except for its copy.
+        assert tensors["mid"].shape[1] not in ("unk__0", "unk__1", "M", "K")
+        assert tensors["mid_copy"].shape == tensors["mid"].shape
+        # Names that come from inputs must be kept.
+        assert tensors["same"].shape == ["unk__1"]
+
+    # ONNX cannot infer the data type of `scale`, but it needs it to infer the shape of `mid`.
+    def test_missing_output_shapes_use_dtypes_onnx_cannot_infer(
+        self, poly_surgeon_extract, tmp_path
+    ):
+        x = gs.Variable("x", dtype=np.int8, shape=(1, 3))
+        inner = gs.Variable("inner", dtype=np.int8, shape=(1, 3))
+        same = gs.Variable("same", dtype=np.int8)
+        scale = gs.Variable("scale", dtype=np.float32, shape=(1,))
+        scale_copy = gs.Variable("scale_copy", dtype=np.float32)
+        mid = gs.Variable("mid", dtype=np.float32)
+        graph = gs.Graph(
+            nodes=[
+                gs.Node("Identity", inputs=[x], outputs=[inner]),
+                gs.Node("Identity", inputs=[inner], outputs=[same]),
+                gs.Node("CustomScale", domain="custom", inputs=[x], outputs=[scale]),
+                gs.Node("Identity", inputs=[scale], outputs=[scale_copy]),
+                gs.Node("DequantizeLinear", inputs=[x, scale], outputs=[mid]),
+            ],
+            inputs=[x],
+            outputs=[same, scale_copy, mid],
+            # `DequantizeLinear` depends on the data type of `scale` since opset 19.
+            opset=21,
+        )
+        model = str(tmp_path / "model.onnx")
+        subgraph = str(tmp_path / "subgraph.onnx")
+        onnx.save(gs.export_onnx(graph), model)
+
+        poly_surgeon_extract(
+            [model, "-o", subgraph]
+            + ["--inputs", "x:[N,3]:uint8"]
+            + ["--outputs", "same:uint8", "scale_copy:float32", "mid:float32"]
+        )
+
+        tensors = gs.import_onnx(onnx.load(subgraph)).tensors()
+        assert tensors["mid"].shape == ["N", 3]
+        # The old data type of `inner` must be ignored, since `--inputs` changed the one of `x`.
+        assert tensors["same"].shape == ["N", 3]
+        # The old shape of `scale` must still be ignored.
+        assert tensors["scale_copy"].shape is None
+
+    def test_missing_output_shapes_use_sequence_dtypes(
+        self, poly_surgeon_extract, tmp_path
+    ):
+        x = gs.Variable("x", dtype=np.int8, shape=(1, 3))
+        seq = gs.Variable("seq", dtype=np.float32, type="sequence_type")
+        if seq.copy().type != "sequence_type":
+            pytest.skip("This ONNX-GraphSurgeon loses the sequence type in copies")
+        index = gs.Constant("index", np.array(0, dtype=np.int64))
+        # This must not have a data type, so that ONNX needs the one of `seq`.
+        scale = gs.Variable("scale")
+        mid = gs.Variable("mid", dtype=np.float32)
+        graph = gs.Graph(
+            nodes=[
+                gs.Node("CustomSequence", domain="custom", inputs=[x], outputs=[seq]),
+                gs.Node("SequenceAt", inputs=[seq, index], outputs=[scale]),
+                gs.Node("DequantizeLinear", inputs=[x, scale], outputs=[mid]),
+            ],
+            inputs=[x],
+            outputs=[mid],
+            opset=21,
+        )
+        model = str(tmp_path / "model.onnx")
+        subgraph = str(tmp_path / "subgraph.onnx")
+        onnx.save(gs.export_onnx(graph), model)
+
+        poly_surgeon_extract(
+            [model, "-o", subgraph]
+            + ["--inputs", "x:[N,3]:int8"]
+            + ["--outputs", "mid:float32"]
+        )
+
+        tensors = gs.import_onnx(onnx.load(subgraph)).tensors()
+        assert tensors["mid"].shape == ["N", 3]
+
+    @pytest.mark.script_launch_mode("inprocess")
+    def test_missing_output_shapes_skip_too_large_copies(
+        self, poly_surgeon_extract, tmp_path, monkeypatch
+    ):
+        x = gs.Variable("x", dtype=np.int8, shape=(1, 3))
+        same = gs.Variable("same", dtype=np.int8)
+        scale = gs.Variable("scale", dtype=np.float32, shape=(1,))
+        mid = gs.Variable("mid", dtype=np.float32)
+        graph = gs.Graph(
+            nodes=[
+                gs.Node("Identity", inputs=[x], outputs=[same]),
+                gs.Node("CustomScale", domain="custom", inputs=[x], outputs=[scale]),
+                gs.Node("DequantizeLinear", inputs=[x, scale], outputs=[mid]),
+            ],
+            inputs=[x],
+            outputs=[same, mid],
+            opset=21,
+        )
+        model = str(tmp_path / "model.onnx")
+        subgraph = str(tmp_path / "subgraph.onnx")
+        onnx.save(gs.export_onnx(graph), model)
+
+        tempdir = tmp_path / "shape-inference"
+        tempdir.mkdir()
+        monkeypatch.setattr(tempfile, "tempdir", str(tempdir))
+
+        sizes = []
+        infer_shapes = onnx_backend.infer_shapes
+
+        def record_size(model, **kwargs):
+            sizes.append(model.ByteSize())
+            return infer_shapes(model, **kwargs)
+
+        monkeypatch.setattr(onnx_backend, "infer_shapes", record_size)
+
+        def extract_shapes():
+            poly_surgeon_extract(
+                [model, "-o", subgraph]
+                + ["--inputs", "x:[N,3]:int8"]
+                + ["--outputs", "same:int8", "mid:float32"]
+            )
+            assert not list(tempdir.iterdir())
+            tensors = gs.import_onnx(onnx.load(subgraph)).tensors()
+            return tensors["same"].shape, tensors["mid"].shape
+
+        assert extract_shapes() == (["N", 3], ["N", 3])
+        first_size, second_size = sizes
+        monkeypatch.setattr(onnx_backend.loader, "PROTOBUF_THRESHOLD", second_size)
+        assert extract_shapes() == (["N", 3], None)
+        monkeypatch.setattr(onnx_backend.loader, "PROTOBUF_THRESHOLD", first_size)
+        assert extract_shapes() == (None, None)
 
     def test_fallback_shape_inference_no_onnx_shape_inference(
         self, poly_surgeon_extract, onnx_model_sanity_check
