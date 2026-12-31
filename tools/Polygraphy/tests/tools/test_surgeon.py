@@ -23,6 +23,7 @@ from onnx import numpy_helper
 import onnx_graphsurgeon as gs
 import pytest
 from polygraphy import util
+from polygraphy.backend import onnx as onnx_backend
 from polygraphy.backend.onnx import util as onnx_util
 from polygraphy.tools.sparse import SparsityPruner
 from tests.helper import is_file_non_empty
@@ -319,6 +320,58 @@ class TestSurgeonExtract:
 
         tensors = gs.import_onnx(onnx.load(subgraph)).tensors()
         assert tensors["mid"].shape == ["N", 3]
+
+    @pytest.mark.script_launch_mode("inprocess")
+    def test_missing_output_shapes_skip_too_large_copies(
+        self, poly_surgeon_extract, tmp_path, monkeypatch
+    ):
+        x = gs.Variable("x", dtype=np.int8, shape=(1, 3))
+        same = gs.Variable("same", dtype=np.int8)
+        scale = gs.Variable("scale", dtype=np.float32, shape=(1,))
+        mid = gs.Variable("mid", dtype=np.float32)
+        graph = gs.Graph(
+            nodes=[
+                gs.Node("Identity", inputs=[x], outputs=[same]),
+                gs.Node("CustomScale", domain="custom", inputs=[x], outputs=[scale]),
+                gs.Node("DequantizeLinear", inputs=[x, scale], outputs=[mid]),
+            ],
+            inputs=[x],
+            outputs=[same, mid],
+            opset=21,
+        )
+        model = str(tmp_path / "model.onnx")
+        subgraph = str(tmp_path / "subgraph.onnx")
+        onnx.save(gs.export_onnx(graph), model)
+
+        tempdir = tmp_path / "shape-inference"
+        tempdir.mkdir()
+        monkeypatch.setattr(tempfile, "tempdir", str(tempdir))
+
+        sizes = []
+        infer_shapes = onnx_backend.infer_shapes
+
+        def record_size(model, **kwargs):
+            sizes.append(model.ByteSize())
+            return infer_shapes(model, **kwargs)
+
+        monkeypatch.setattr(onnx_backend, "infer_shapes", record_size)
+
+        def extract_shapes():
+            poly_surgeon_extract(
+                [model, "-o", subgraph]
+                + ["--inputs", "x:[N,3]:int8"]
+                + ["--outputs", "same:int8", "mid:float32"]
+            )
+            assert not list(tempdir.iterdir())
+            tensors = gs.import_onnx(onnx.load(subgraph)).tensors()
+            return tensors["same"].shape, tensors["mid"].shape
+
+        assert extract_shapes() == (["N", 3], ["N", 3])
+        first_size, second_size = sizes
+        monkeypatch.setattr(onnx_backend.loader, "PROTOBUF_THRESHOLD", second_size)
+        assert extract_shapes() == (["N", 3], None)
+        monkeypatch.setattr(onnx_backend.loader, "PROTOBUF_THRESHOLD", first_size)
+        assert extract_shapes() == (None, None)
 
     def test_fallback_shape_inference_no_onnx_shape_inference(
         self, poly_surgeon_extract, onnx_model_sanity_check

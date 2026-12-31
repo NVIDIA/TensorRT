@@ -118,7 +118,10 @@ class Extract(BaseSurgeonSubtool):
                 return
 
             # `infer_shapes` saves larger models to the disk and leaves a temporary file there, so skip them.
-            too_large = model.ByteSize() >= onnx_backend.loader.PROTOBUF_THRESHOLD
+            def exceeds_size_limit(model):
+                return model.ByteSize() >= onnx_backend.loader.PROTOBUF_THRESHOLD
+
+            too_large = exceeds_size_limit(model)
             if not too_large:
                 # Shapes of tensors other than inputs may be outdated if `--inputs` changed the input shapes, so ignore them.
                 inferred = copy.deepcopy(model)
@@ -134,6 +137,9 @@ class Extract(BaseSurgeonSubtool):
                 for out in inferred.graph.output:
                     if out.name not in input_names and out.type.HasField("tensor_type"):
                         out.type.tensor_type.ClearField("shape")
+                too_large = exceeds_size_limit(inferred)
+
+            if not too_large:
                 # ONNX-Runtime's shape inference may make dynamic dimensions static, so don't use it here.
                 inferred = onnx_backend.infer_shapes(inferred, allow_onnxruntime=False)
                 # ONNX cannot infer some data types, e.g. of custom op outputs, but may need them to infer other shapes.
@@ -153,9 +159,11 @@ class Extract(BaseSurgeonSubtool):
                             tensor_type = tensor_type.sequence_type.elem_type
                         tensor_type.tensor_type.ClearField("shape")
                     inferred.graph.value_info.extend(dtype_only)
-                    inferred = onnx_backend.infer_shapes(
-                        inferred, allow_onnxruntime=False
-                    )
+                    too_large = exceeds_size_limit(inferred)
+                    if not too_large:
+                        inferred = onnx_backend.infer_shapes(
+                            inferred, allow_onnxruntime=False
+                        )
                 for out in inferred.graph.output:
                     if out.name in missing and out.type.tensor_type.HasField("shape"):
                         missing.pop(out.name).shape.CopyFrom(out.type.tensor_type.shape)
