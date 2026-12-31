@@ -53,6 +53,7 @@ class Function(Graph):
         functions: "Sequence[Function]" = None,
         attrs: dict = None,
         ir_version: int = None,
+        overload: str = None,
     ):
         """
         Args:
@@ -70,8 +71,10 @@ class Function(Graph):
                 When a Function is instantiated into a Node, providing attributes to that Node will override the Function's
                 default attribute values. A default value of `None` means that the instantiated Node must provide the value
                 of that attribute (in other words, it is a required attribute).
+            overload (str): The overload name of this function. Defaults to "".
         """
         self.domain = misc.default_value(domain, Function.DEFAULT_DOMAIN)
+        self.overload = misc.default_value(overload, "")
         self.attrs = misc.default_value(attrs, dict())
 
         super().__init__(
@@ -95,7 +98,7 @@ class Function(Graph):
         """
         Returns a tuple which uniquely identifies this function.
         """
-        return (self.domain, self.name)
+        return (self.domain, self.name, self.overload or "")
 
     def cleanup(
         self,
@@ -211,6 +214,7 @@ class Function(Graph):
             **kwargs,
             op=self.name,
             domain=self.domain,
+            overload=self.overload or None,
             inputs=inputs,
             outputs=outputs,
         )
@@ -267,6 +271,7 @@ class Function(Graph):
             functions=self.functions,
             attrs=new_attrs,
             ir_version=self.ir_version,
+            overload=self.overload,
         )
 
     def __eq__(self, other: "Function"):
@@ -286,7 +291,10 @@ class Function(Graph):
 
     def __str__(self):
         nodes_str = "\n".join([str(node) for node in self.nodes])
-        out = f"Function {self.name}, Domain {self.domain}, Opset {self.opset}"
+        out = f"Function {self.name}, Domain {self.domain}"
+        if self.overload:
+            out += f", Overload {self.overload}"
+        out += f", Opset {self.opset}"
         out += f"\nInputs: {self.inputs}"
         out += f"\nNodes: {nodes_str}"
         out += f"\nOutputs: {self.outputs}"

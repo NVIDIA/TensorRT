@@ -22,9 +22,9 @@ import onnx_graphsurgeon as gs
 # Load ONNX model
 graph = gs.import_onnx(onnx.load("model.onnx"))
 
-# Update input shape
-for input in graph.inputs:
-    input.shape[0] = "N"
+# Update input and output shapes
+for tensor in graph.inputs + graph.outputs:
+    tensor.shape[0] = "N"
 
 # Update 'Reshape' nodes (if they exist)
 reshape_nodes = [node for node in graph.nodes if node.op == "Reshape"]
@@ -34,5 +34,12 @@ for node in reshape_nodes:
     # dimension should be automatically determined.
     node.inputs[1].values[0] = -1
 
+# The intermediate tensors still carry the shapes inferred for the static model, including its batch size of 1.
+# Clear them and run shape inference again so that they pick up the dynamic batch size.
+for tensor in graph.tensors().values():
+    if isinstance(tensor, gs.Variable) and tensor not in graph.inputs + graph.outputs:
+        tensor.shape = None
+
 # Save dynamic model
-onnx.save(gs.export_onnx(graph), "dynamic.onnx")
+model = onnx.shape_inference.infer_shapes(gs.export_onnx(graph))
+onnx.save(model, "dynamic.onnx")

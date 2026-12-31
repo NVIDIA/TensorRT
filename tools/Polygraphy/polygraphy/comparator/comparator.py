@@ -666,9 +666,9 @@ class Comparator:
                     ]
                     if exhausted:
                         G_LOGGER.warning(
-                            f"The provided streams have different numbers of iterations. Only the "
-                            f"first {compared} iteration(s) -- present in all {len(stream_list)} "
-                            f"streams -- were compared; stream(s) at index {exhausted} ran out first."
+                            "The provided runs have different numbers of iterations. "
+                            f"The accuracy result covers only the first {compared} iteration(s). "
+                            f"Runs at indices {exhausted} ended first. Extra iterations were skipped."
                         )
                         break
                     merged = RunResults()

@@ -362,6 +362,104 @@ class TestSaveOnnx:
                 if os.path.exists(data.name):
                     os.remove(data.name)
 
+    def test_external_data_keeps_file_in_current_directory(self, tmp_path, monkeypatch):
+        # The external data path is relative to the model. A file with the same name in the current
+        # directory is unrelated - it could be the external data of the original model, for example.
+        monkeypatch.chdir(tmp_path)
+        unrelated = tmp_path / "weights.bin"
+        unrelated.write_bytes(b"unrelated")
+        outpath = os.path.join("out", "model.onnx")
+        model = onnx_from_path(ONNX_MODELS["const_foldable"].path)
+        expected = [onnx.numpy_helper.to_array(t) for t in model.graph.initializer]
+
+        SaveOnnx(model, outpath, external_data_path="weights.bin", size_threshold=0)()
+
+        assert unrelated.read_bytes() == b"unrelated"
+        assert sorted(os.listdir("out")) == ["model.onnx", "weights.bin"]
+        saved = onnx.load(outpath)
+        for tensor, values in zip(saved.graph.initializer, expected):
+            assert np.array_equal(onnx.numpy_helper.to_array(tensor), values)
+
+    def test_external_data_overwrites_file_in_model_directory(
+        self, tmp_path, monkeypatch
+    ):
+        monkeypatch.chdir(tmp_path)
+        outpath = os.path.join("out", "model.onnx")
+        sizes = []
+        for _ in range(2):
+            model = onnx_from_path(ONNX_MODELS["const_foldable"].path)
+            expected = [onnx.numpy_helper.to_array(t) for t in model.graph.initializer]
+            SaveOnnx(
+                model, outpath, external_data_path="weights.bin", size_threshold=0
+            )()
+            sizes.append(os.path.getsize(os.path.join("out", "weights.bin")))
+
+        assert sizes[0] == sizes[1]
+        saved = onnx.load(outpath)
+        for tensor, values in zip(saved.graph.initializer, expected):
+            assert np.array_equal(onnx.numpy_helper.to_array(tensor), values)
+
+    @pytest.mark.parametrize("cwd", [".", "model_dir"])
+    def test_external_data_keeps_data_that_was_not_loaded(
+        self, tmp_path, monkeypatch, cwd
+    ):
+        model_dir = tmp_path / "model_dir"
+        model_dir.mkdir()
+        monkeypatch.chdir(tmp_path / cwd)
+        src, dst = str(model_dir / "src.onnx"), str(model_dir / "dst.onnx")
+        model = onnx_from_path(ONNX_MODELS["const_foldable"].path)
+        expected = [onnx.numpy_helper.to_array(t) for t in model.graph.initializer]
+        SaveOnnx(model, src, external_data_path="weights.bin", size_threshold=0)()
+
+        model = onnx_from_path(src, ignore_external_data=True)
+        new_values = np.full((4,), 5.0, dtype=np.float32)
+        model.graph.initializer.append(
+            onnx.numpy_helper.from_array(new_values, name="new")
+        )
+        SaveOnnx(model, dst, external_data_path="weights.bin", size_threshold=0)()
+
+        for path, values in [(src, expected), (dst, expected + [new_values])]:
+            tensors = onnx.load(path).graph.initializer
+            assert len(tensors) == len(values)
+            for tensor, value in zip(tensors, values):
+                assert np.array_equal(onnx.numpy_helper.to_array(tensor), value)
+
+    def test_external_data_in_subgraph(self, tmp_path):
+        def make_branch(name, value):
+            weights = onnx.numpy_helper.from_array(
+                np.full((4,), value, dtype=np.float32), name=f"{name}_weights"
+            )
+            out = onnx.helper.make_tensor_value_info(
+                f"{name}_out", onnx.TensorProto.FLOAT, [4]
+            )
+            node = onnx.helper.make_node("Identity", [weights.name], [out.name])
+            return onnx.helper.make_graph([node], name, [], [out], [weights])
+
+        cond = onnx.helper.make_tensor_value_info("cond", onnx.TensorProto.BOOL, [])
+        out = onnx.helper.make_tensor_value_info("out", onnx.TensorProto.FLOAT, [4])
+        node = onnx.helper.make_node(
+            "If",
+            ["cond"],
+            ["out"],
+            then_branch=make_branch("then", 1.0),
+            else_branch=make_branch("else", 2.0),
+        )
+        model = onnx.helper.make_model(
+            onnx.helper.make_graph([node], "graph", [cond], [out])
+        )
+        outpath = str(tmp_path / "model.onnx")
+
+        SaveOnnx(model, outpath, external_data_path="weights.bin", size_threshold=0)()
+
+        assert sorted(os.listdir(tmp_path)) == ["model.onnx", "weights.bin"]
+        saved = onnx.load(outpath)
+        values = {
+            attr.name: onnx.numpy_helper.to_array(attr.g.initializer[0])
+            for attr in saved.graph.node[0].attribute
+        }
+        assert np.all(values["then_branch"] == 1.0)
+        assert np.all(values["else_branch"] == 2.0)
+
 
 @pytest.fixture()
 def extract_model():

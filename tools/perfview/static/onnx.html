@@ -1,0 +1,2107 @@
+<!--
+  SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+  SPDX-License-Identifier: Apache-2.0
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+  http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+-->
+<html>
+    <head>
+        <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+        <link rel="stylesheet" href="/static/depends/element-ui.css">
+        <link rel="stylesheet" href="/static/icons/style.css">
+        <link rel="icon" href="/static/favicon.jpg" sizes="32x32" />
+        <style type="text/css">
+            @scope (.onnx-light-theme) {
+                :scope{background-color: #fff}
+                #select-nodes-info{background-color: #fffc}
+                #help-plane{background-color: #fffc}
+                .navigation-btns-container{background-color: #ffffffd9}
+                .navigation-btn{color: #606266}
+                .navigation-btn:hover{color: #409EFF; background-color: #ecf5ff;}
+            }
+
+            @scope (.onnx-dark-theme) {
+                :scope{background-color: #828282}
+                #select-nodes-info{color: #fff; background-color: #353535cc}
+                #help-plane{color: #fff; background-color: #353535cc}
+                .el-loading-mask{background-color: #828282}
+                .navigation-btns-container{background-color: #26282cd9; border-color: #4a4e56;}
+                .navigation-btn{color: #b2b8c2}
+                .navigation-btn:hover{color: #66b1ff; background-color: #33363c;}
+            }
+
+            /* ---------- Dark theme: coordinated surfaces for panels, dialogs and widgets.
+               Palette: surface #2d2f34, raised #26282c, sunken #1f2126,
+               panel border #4a4e56, gridline #5a5f6a, text #e2e5ea / #b2b8c2. ---------- */
+            .onnx-dark-theme .view-plane{background-color: #2d2f34; border-color: #4a4e56; color: #e2e5ea;}
+            .onnx-dark-theme .view-plane > .el-card__header{background: #26282c; border-bottom-color: #4a4e56;}
+            .onnx-dark-theme .el-card__header{color: #e2e5ea;}
+            .onnx-dark-theme .plane-title{color: #f0f2f5;}
+            .onnx-dark-theme .close-button{color: #b2b8c2;}
+            .onnx-dark-theme .el-dialog, .onnx-dark-theme .el-message-box{background-color: #2d2f34;}
+            .onnx-dark-theme .el-dialog__title, .onnx-dark-theme .el-message-box__title{color: #f0f2f5;}
+            .onnx-dark-theme .el-dialog__body, .onnx-dark-theme .el-message-box__content{color: #e2e5ea;}
+            .onnx-dark-theme .el-collapse{border-top-color: #4a4e56; border-bottom-color: #4a4e56;}
+            .onnx-dark-theme .el-collapse-item__header{background-color: #26282c; color: #e2e5ea; border-bottom-color: #4a4e56;}
+            .onnx-dark-theme .el-collapse-item__wrap{background-color: #2d2f34; border-bottom-color: #4a4e56;}
+            .onnx-dark-theme .el-collapse-item__content{color: #e2e5ea;}
+            .onnx-dark-theme .el-form-item__label, .onnx-dark-theme .view-plane .el-form-item__label{color: #b2b8c2;}
+            .onnx-dark-theme .el-input__inner, .onnx-dark-theme .el-textarea__inner{background-color: #1f2126; border-color: #4a4e56; color: #e2e5ea;}
+            .onnx-dark-theme .view-plane .el-input__inner{color: #e2e5ea;}
+            .onnx-dark-theme .el-input__inner::placeholder, .onnx-dark-theme .el-textarea__inner::placeholder{color: #767c87;}
+            .onnx-dark-theme .el-checkbox__label, .onnx-dark-theme .el-radio__label{color: #e2e5ea;}
+            .onnx-dark-theme .el-checkbox__inner, .onnx-dark-theme .el-radio__inner{background-color: #1f2126; border-color: #5a5f6a;}
+            .onnx-dark-theme .el-table, .onnx-dark-theme .el-table__expanded-cell{background-color: #2d2f34; color: #e2e5ea;}
+            .onnx-dark-theme .el-table .cell{color: #e2e5ea;}
+            .onnx-dark-theme .el-table th.el-table__cell{background-color: #26282c !important; color: #c8cdd6;}
+            .onnx-dark-theme .el-table tr{background-color: #2d2f34;}
+            .onnx-dark-theme .el-table--striped .el-table__body tr.el-table__row--striped td.el-table__cell{background: #33363c;}
+            .onnx-dark-theme .el-table td.el-table__cell{border-bottom: 1px solid #5a5f6a; border-right: 1px solid #5a5f6a;}
+            .onnx-dark-theme .el-table th.el-table__cell.is-leaf, .onnx-dark-theme .el-table th.el-table__cell{border-bottom-color: #5a5f6a; border-right-color: #5a5f6a;}
+            .onnx-dark-theme .el-table--border .el-table__cell{border-right-color: #5a5f6a;}
+            .onnx-dark-theme .el-table--border, .onnx-dark-theme .el-table--group{border-color: #5a5f6a;}
+            .onnx-dark-theme .el-table__body tr.hover-row > td.el-table__cell,
+            .onnx-dark-theme .el-table--enable-row-hover .el-table__body tr:hover > td.el-table__cell{background-color: #3a3e45;}
+            .onnx-dark-theme .el-table::before, .onnx-dark-theme .el-table--border::after{background-color: #5a5f6a;}
+            .onnx-dark-theme .el-table__empty-block, .onnx-dark-theme .search-dlg-content > .el-table__empty-block{background-color: #2d2f34;}
+            .onnx-dark-theme .el-table__empty-text{color: #b2b8c2;}
+            .onnx-dark-theme .el-button--default{background-color: #33363c; border-color: #5a5f6a; color: #e2e5ea;}
+            .onnx-dark-theme .el-button--default:hover{background-color: #3c4046; border-color: #6a707c; color: #fff;}
+            .onnx-dark-theme .el-button--primary.is-plain{background-color: #26364a;}
+            .onnx-dark-theme .el-button--danger.is-plain{background-color: #40282c;}
+            .onnx-dark-theme .el-radio-button__inner{background-color: #33363c; border-color: #5a5f6a; color: #e2e5ea;}
+            .view-plane .el-radio-button__inner{max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}
+            .onnx-dark-theme .el-tag.el-tag--info{background-color: #33363c; border-color: #5a5f6a; color: #c8cdd6;}
+            .onnx-dark-theme .el-tabs__item{color: #b2b8c2;}
+            .onnx-dark-theme .el-tabs__item.is-active{color: #66b1ff;}
+            .onnx-dark-theme .el-tabs__nav-wrap::after{background-color: #4a4e56;}
+            .onnx-dark-theme .el-tabs--border-card{background: #2d2f34; border-color: #4a4e56;}
+            .onnx-dark-theme .el-tabs--border-card > .el-tabs__header{background-color: #26282c; border-bottom-color: #4a4e56;}
+            .onnx-dark-theme .el-tabs--border-card > .el-tabs__header .el-tabs__item.is-active{background-color: #2d2f34; border-color: #4a4e56;}
+            .onnx-dark-theme .el-select-dropdown, .onnx-dark-theme .el-popover{background-color: #2d2f34; border-color: #4a4e56; color: #e2e5ea;}
+            .onnx-dark-theme .el-select-dropdown__item{color: #e2e5ea;}
+            .onnx-dark-theme .el-select-dropdown__item.hover, .onnx-dark-theme .el-select-dropdown__item:hover{background-color: #3a3e45;}
+            .onnx-dark-theme .el-tooltip__popper.is-light{background-color: #2d2f34; border-color: #4a4e56; color: #e2e5ea;}
+            .onnx-dark-theme .expend-node-plane{background-color: #1f2126; border-color: #4a4e56; color: #e2e5ea;}
+            .onnx-dark-theme .node-expend-title{color: #b2b8c2;}
+            .onnx-dark-theme .plane-divider{border-top-color: #4a4e56;}
+            .onnx-dark-theme .kept-nodes-area{border-color: #5a5f6a; color: #b2b8c2;}
+            .onnx-dark-theme .kept-nodes-area:hover{background: #26364a; border-color: #409EFF;}
+            .onnx-dark-theme #bird-eye-view{background-color: #2d2f34cc;}
+            .onnx-dark-theme .horizontal-resize-bar{background-color: #4a4e56;}
+            .onnx-dark-theme .el-tree{background: transparent; color: #e2e5ea;}
+            .onnx-dark-theme .el-tree-node__content:hover{background-color: #3a3e45;}
+            .onnx-dark-theme .el-tree-node:focus > .el-tree-node__content{background-color: #33363c;}
+            .onnx-dark-theme .subgraph-function-buttons, .onnx-dark-theme .subgraph-code-tabs{background: #26282c; border-bottom-color: #4a4e56;}
+            .onnx-dark-theme .subgraph-running-output{background: #1f2126; border-color: #4a4e56; color: #e2e5ea;}
+            .onnx-dark-theme .profiling-content-view pre{color: #e2e5ea;}
+            .onnx-dark-theme .subgraph-profiling-files-download{color: #b2b8c2;}
+            .onnx-dark-theme .subgraph-profiling-files-download:hover{color: #66b1ff;}
+            /* Compare-view tinted columns: dark equivalents of the A/B/metrics tints. */
+            .onnx-dark-theme td.compare-view-column-major{background-color: #2b3d26 !important;}
+            .onnx-dark-theme td.compare-view-column-major-metrics{background-color: #345229 !important;}
+            .onnx-dark-theme td.compare-view-column-metrics{background-color: #253f4d !important;}
+            .onnx-dark-theme td.compare-view-column-compared{background-color: #472b2e !important;}
+            .onnx-dark-theme td.compare-view-column-compared-metrics{background-color: #573236 !important;}
+            .onnx-dark-theme .el-table__body tr.current-row > td.el-table__cell{background-color: #3a6db4 !important; color: #fff;}
+            .onnx-dark-theme .el-table__body tr.current-row > td.el-table__cell:first-child{box-shadow: inset 3px 0 0 0 #a8d1ff;}
+            /* Generic links (covers the browser's purple :visited default). */
+            .onnx-dark-theme a, .onnx-dark-theme a:visited{color: #8fc0ff;}
+            .onnx-dark-theme a:hover{color: #b6d7ff;}
+            .onnx-dark-theme .el-descriptions__body{color: #e2e5ea; background-color: transparent;}
+            .onnx-dark-theme .el-descriptions-item__label{color: #b2b8c2;}
+            .onnx-dark-theme .el-descriptions-item__content{color: #e2e5ea;}
+            .onnx-dark-theme .download-link-primary, .onnx-dark-theme .download-link-primary:visited{color: #8fc0ff;}
+            .onnx-dark-theme .download-link-primary:hover{color: #b6d7ff;}
+            .onnx-dark-theme .download-link-default, .onnx-dark-theme .download-link-default:visited{color: #c8cdd6;}
+            .onnx-dark-theme .download-link-default:hover{color: #8fc0ff;}
+            .onnx-dark-theme .shortcut-tips{color: #e2e5ea;}
+
+            body>.el-popover .el-table__row{font-size: 12px}
+            body>.el-popover .el-table td.el-table__cell{border: none;}
+            body>.el-popover .el-table__cell{cursor: pointer;}
+
+            body{margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe WPC", "Segoe UI", "Ubuntu", "Droid Sans", sans-serif, "PingFang SC"; text-rendering: geometricPrecision; font-size: 13px;}
+            #select-nodes-info{position: fixed; display: none; left: 10px; top: 10px; padding: 10px 14px; pointer-events: none;
+                               max-width: 320px;
+                               border-radius: 6px; box-shadow: 0 2px 10px rgba(0, 0, 0, .12);}
+            #help-plane{position: fixed; left: 10px; bottom: 50px; padding: 10px 14px; pointer-events: none;
+                        border-radius: 6px; box-shadow: 0 2px 10px rgba(0, 0, 0, .12);}
+            .navigation-btns{position: fixed; left: 0; top: 12px; right: 0; user-select: none; pointer-events: none; width: 100%; text-align: center;}
+            .navigation-btns-container{display: inline-flex; align-items: center; gap: 2px; padding: 5px 10px;
+                                       border-radius: 24px; border: 1px solid #ebeef5; user-select: none;
+                                       box-shadow: 0 4px 16px rgba(0, 0, 0, .14); backdrop-filter: blur(8px);
+                                       pointer-events: auto;}
+            .navigation-btn{font-size: 22px; cursor: pointer; width: 38px; height: 38px; line-height: 38px !important;
+                            display: inline-block; text-align: center; border-radius: 10px;
+                            transition: color .15s, background .15s; pointer-events: auto;}
+
+            .subgraph-profiling-files-download{position: absolute; right: 16px; top: 6px; font-size: 26px; cursor: pointer; color: #909399; transition: color .15s;}
+            .subgraph-minimap-toggle{position: absolute; right: 52px; top: 8px; font-size: 22px; cursor: pointer;
+                                     color: #909399; transition: color .15s;}
+            .subgraph-minimap-toggle:hover, .subgraph-minimap-toggle--on{color: #409EFF;}
+            /* Preview minimap: same type as the main bird-eye view, docked to
+               the pane's bottom-right corner. */
+            .subgraph-minimap{position: absolute; right: 16px; bottom: 14px; width: 180px; height: 140px;
+                              background: #ffffffd9; border: 1px solid #ebeef5; border-radius: 8px;
+                              box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12); overflow: hidden; z-index: 5;
+                              backdrop-filter: blur(4px);}
+            .subgraph-minimap canvas{width: 100%; height: 100%; display: block; cursor: pointer;}
+            .onnx-dark-theme .subgraph-minimap{background: #26282cd9; border-color: #4a4e56;}
+            .onnx-dark-theme .subgraph-minimap-toggle:hover, .onnx-dark-theme .subgraph-minimap-toggle--on{color: #66b1ff;}
+            .subgraph-profiling-files-download:hover{color: #409EFF;}
+            .subgraph-profiling-script-dlg .el-dialog__body{padding: 10px 12px;}
+            .subgraph-profiling-script-dlg .el-dialog__footer{padding: 0 5px 5px;}
+            .subgraph-profiling-script-dlg .el-dialog__headerbtn{top: 10px; right: 10px}
+            .subgraph-profiling-script-dlg textarea{height: calc(100% - 130px); white-space: nowrap;}
+
+            .subgraph-attached-files-dlg .el-dialog__body{padding: 10px 12px;}
+            .subgraph-attached-files-dlg .el-dialog__headerbtn{top: 10px; right: 10px}
+
+
+            .subgraph-select-bbox{
+                position: fixed; border: 2px solid #409eff; background-color: rgba(64,158,255,0.1);
+                pointer-events: none; display: none; z-index: 998;
+            }
+
+            .el-tabs__header{user-select: none; margin: 0 0 5px}
+            .el-tabs--border-card{border-color: #ebeef5; box-shadow: none;}
+            .el-tabs--border-card > .el-tabs__header{background-color: #fafbfc; border-bottom-color: #ebeef5;}
+            .el-tabs--border-card > .el-tabs__header .el-tabs__item{color: #606266;}
+            .subgraph-running-output{height: 160px; font-size: 13px; padding: 8px 10px; overflow: auto;
+                                     border: 1px solid #ebeef5; border-radius: 4px; background: #fafbfc;
+                                     font-family: Consolas, Menlo, monospace;}
+            .profiling-content-svgview{text-align: center;}
+            .profiling-content-view{height: calc(100% - 48px); overflow: scroll; padding: 0 5px}
+            .profiling-content-view pre{color: #303133}
+            .dlg-section-title-with-help{display: flex; align-items: center; justify-content: space-between;}
+            .dlg-section-help{color: #c0c4cc; cursor: pointer; font-size: 15px; transition: color .15s;}
+            .dlg-section-help:hover{color: #409EFF;}
+            .dlg-section-help-group{display: inline-flex; align-items: center; gap: 10px;}
+            /* Large standalone editor for the agent configuration: edits a
+               draft applied on Confirm. Both it and the launch dialog render
+               without a modal overlay and close on a background click. */
+
+            .onnx-dark-theme .dlg-section-help{color: #767c87;}
+            .onnx-dark-theme .dlg-section-help:hover{color: #a8d1ff;}
+            /* DSL reference dialog: sticky TOC + scrollable content. */
+            .dsl-ref-dlg .el-dialog__body{padding: 10px 20px 20px 20px;}
+            .dsl-ref-loading{color: #909399; font-size: 13px; padding: 20px 0px;}
+            .dsl-ref-layout{display: flex; gap: 18px; height: 78vh; min-height: 380px;}
+            .dsl-ref-toc{flex: 0 0 190px; overflow-y: auto; border-right: 1px solid #ebeef5; padding-right: 10px;}
+            .dsl-ref-toc-item{font-size: 13px; color: #606266; padding: 6px 10px; border-radius: 6px;
+                              cursor: pointer; line-height: 1.4; margin-bottom: 2px;}
+            .dsl-ref-toc-item:hover{color: #409EFF; background: #ecf5ff;}
+            .dsl-ref-toc-item--sub{padding-left: 24px; font-size: 12px; color: #909399;}
+            .dsl-ref-toc-item--active{color: #409EFF; background: #ecf5ff; font-weight: 600;}
+            .dsl-ref-content{flex: 1 1 auto; min-width: 0px; overflow-y: auto; position: relative;
+                             font-size: 13px; color: #303133; line-height: 1.75; padding-right: 6px;}
+            .dsl-ref-content h1{font-size: 18px; margin: 0px 0px 10px 0px;}
+            .dsl-ref-content h2{font-size: 15px; margin: 22px 0px 8px 0px; padding-bottom: 6px;
+                                border-bottom: 1px solid #ebeef5;}
+            .dsl-ref-content h3{font-size: 13.5px; margin: 16px 0px 6px 0px;}
+            .dsl-ref-content p, .dsl-ref-content li{color: #606266;}
+            .dsl-ref-content pre{background: #fafbfc; border: 1px solid #ebeef5; border-radius: 8px;
+                                 padding: 10px 14px; overflow-x: auto; line-height: 1.6;}
+            .dsl-ref-content pre code{font-family: Consolas, Menlo, monospace; font-size: 12.5px; color: #476582;
+                                      background: transparent; border: none; padding: 0px;}
+            .dsl-ref-content :not(pre) > code{font-family: Consolas, Menlo, monospace; font-size: 12px;
+                                              background: #f5f7fa; border: 1px solid #ebeef5; border-radius: 3px;
+                                              padding: 1px 5px; color: #476582;}
+            .dsl-ref-content table{border-collapse: collapse; margin: 8px 0px;}
+            .dsl-ref-content th, .dsl-ref-content td{border: 1px solid #ebeef5; padding: 6px 12px;
+                                                     font-size: 12.5px; text-align: left;}
+            .dsl-ref-content th{background: #fafbfc; color: #303133;}
+            .onnx-dark-theme .dsl-ref-toc{border-right-color: #4a4e56;}
+            .onnx-dark-theme .dsl-ref-toc-item{color: #b2b8c2;}
+            .onnx-dark-theme .dsl-ref-toc-item:hover, .onnx-dark-theme .dsl-ref-toc-item--active{color: #a8d1ff; background: #2a3242;}
+            .onnx-dark-theme .dsl-ref-content{color: #e2e5ea;}
+            .onnx-dark-theme .dsl-ref-content p, .onnx-dark-theme .dsl-ref-content li{color: #b2b8c2;}
+            .onnx-dark-theme .dsl-ref-content h2{border-bottom-color: #4a4e56;}
+            .onnx-dark-theme .dsl-ref-content pre{background: #1f2126; border-color: #4a4e56;}
+            .onnx-dark-theme .dsl-ref-content pre code{color: #9fc6f5;}
+            .onnx-dark-theme .dsl-ref-content :not(pre) > code{background: #26282c; border-color: #4a4e56; color: #9fc6f5;}
+            .onnx-dark-theme .dsl-ref-content th, .onnx-dark-theme .dsl-ref-content td{border-color: #5a5f6a;}
+            .onnx-dark-theme .dsl-ref-content th{background: #26282c; color: #e2e5ea;}
+            .subgraph-function-buttons{padding: 8px 10px; background: #fafbfc; border: none; border-bottom: 1px solid #ebeef5;
+                                       display: flex; align-items: center; flex-wrap: wrap; row-gap: 4px;}
+            .subgraph-toolbar-spacer{flex: 1;}
+            .subgraph-function-buttons .el-checkbox{margin-right: 12px;}
+            #monaco-editor-container{height: calc(100% - 300px); border: 1px solid #dcdfe6;}
+            .subgraph-output-label{font-size: 11px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase;
+                                   color: #909399; padding: 4px 2px 2px;}
+            .onnx-dark-theme #monaco-editor-container{border-color: #4a4e56;}
+            .onnx-dark-theme .subgraph-output-label{color: #b2b8c2;}
+            .onnx-dark-theme .subgraph-view{background-color: #828282;}
+            .horizontal-resize-bar{transition: background .15s;}
+            .horizontal-resize-bar:hover{background-color: #409EFF !important;}
+            .subgraph-function-buttons .el-checkbox{margin-right: 3px;}
+            .subgraph-function-buttons .el-button{margin-left: 0px;}
+            .subgraph-code-tabs{padding: 6px 10px 0; background: #fafbfc; border-bottom: 1px solid #ebeef5; user-select: none;}
+            .subgraph-code-tabs .el-tabs__content{display: none;}
+            .subgraph-code-tabs > .el-tabs__header{margin: 0; border-bottom: none;}
+            .subgraph-code-tabs.el-tabs--card > .el-tabs__header .el-tabs__nav{border: none;}
+            .subgraph-code-tabs.el-tabs--card > .el-tabs__header .el-tabs__item{height: 30px; line-height: 30px;
+                font-size: 12px; margin-right: 4px; border: 1px solid #dcdfe6; border-bottom: none;
+                border-radius: 6px 6px 0 0; background: #f0f2f5; color: #606266; transition: color .15s, background .15s;}
+            .subgraph-code-tabs.el-tabs--card > .el-tabs__header .el-tabs__item.is-active{background: #fff; color: #409EFF;
+                font-weight: 600; box-shadow: inset 0 2px 0 0 #409EFF;}
+            .onnx-dark-theme .subgraph-code-tabs.el-tabs--card > .el-tabs__header .el-tabs__item{background: #33363c;
+                border-color: #4a4e56; color: #b2b8c2;}
+            .onnx-dark-theme .subgraph-code-tabs.el-tabs--card > .el-tabs__header .el-tabs__item.is-active{background: #1f2126;
+                color: #66b1ff; box-shadow: inset 0 2px 0 0 #66b1ff;}
+            /* Keep the close icon always expanded: element-ui reveals it on
+               hover with a width transition, which shoves the neighbor tabs. */
+            .subgraph-code-tabs.el-tabs--card > .el-tabs__header .el-tabs__item.is-closable{padding-left: 13px !important; padding-right: 13px !important;}
+            .subgraph-code-tabs.el-tabs--card > .el-tabs__header .el-tabs__item .el-icon-close{width: 14px !important; overflow: visible;}
+            .subgraph-profiling-tabs{padding: 0 10px}
+            /* .subgraph-profiling-tabs .el-tag{margin-right: 5px; cursor: pointer;} */
+
+            .horizontal-resize-bar {width: 5px; height: 100%; cursor: ew-resize; background-color: #ebeef5}
+            .resize-bar-scope {flex-wrap: nowrap !important; overflow: hidden; height: 100vh;}
+            .resize-bar-scope > .el-col {max-width: none !important; flex: 0 0 auto; box-sizing: border-box; height: 100vh;}
+
+            .text-error{color: #f56c6c; font-weight: bold;}
+            .text-editor{word-break: keep-all; word-wrap: normal; white-space: nowrap;}
+            .text-editor textarea{white-space: nowrap; border: 1px solid #dcdfe6; height: 100%; font-size: 16px; line-height: 18px;}
+            .code-line.code-line-focused{background-color: rgb(232, 248, 232)}
+            .code-line.code-line-error{background-color: #faa}
+            /* .subgraph-preview-dlg>.el-dialog{width: 80%} */
+            .subgraph-preview-dlg{overflow: hidden;}
+            .subgraph-preview-dlg > .el-dialog.is-fullscreen{overflow: hidden;}
+            .subgraph-preview-dlg .el-dialog__header{padding: 8px 10px 0px; display: none;}
+            .subgraph-preview-dlg .el-dialog__headerbtn{top: 10px; right: 10px}
+            .subgraph-preview-dlg .el-dialog__body{padding: 0; height: 100%; box-sizing: border-box;}
+
+            .horizontal-resize-right-plane{background-color: #f5f5f5;}
+
+            .hlpy-k{color: #0000ff;} .hlpy-s{color: #a31515;} .hlpy-c{color: #008000; font-style: italic;}
+            .hlpy-n{color: #098658;} .hlpy-d{color: #795e26;} .hlpy-b{color: #267f99;}
+
+            .download-link-primary, .download-link-primary:visited{font-weight: 600; color: #2f6fe4;}
+            .download-link-primary:hover{color: #66b1ff;}
+            .download-link-default, .download-link-default:visited{color: #606266;}
+            .download-link-default:hover{color: #409EFF;}
+            
+            .subgraph-view{overflow: scroll; text-align: center; font-size: 15px; height: calc(100% - 56px); padding: 5px; user-select: none; outline: none;}
+
+            #arrow{stroke: #000; fill: #000;}
+            #hover-arrow{stroke: #ff5540; fill: #ff5540;}
+            #screen{font-size: 15px}
+            #graph-container{text-align: center; user-select: none; padding-top: 100px; padding-bottom: 100px}
+            .g-node.io-tensor-node > .g-node-background{fill: #dbdcdb; stroke-width: 1; stroke: #000}
+            .g-node.io-tensor-node > .g-node-title{fill: #000;}
+            .g-node.operator-node > .g-node-background{fill: #000; stroke-width: 1; stroke: #000}
+            .g-node.operator-node > .g-node-title{fill: #fff;}
+            .g-node-link {stroke:#000; stroke-width:0.1em; fill: none;}
+            .g-node-link-copyed {stroke:#0000; stroke-width:0.25em; fill: none;}
+            .g-node-link-copyed:hover{stroke: #ff5540; pointer-events: stroke; cursor: pointer; marker-end: url("#hover-arrow")}
+            .g-node-link-shape {font-size: 12px; pointer-events: none;}
+            .g-node-link-selected{stroke: #ff5540; stroke-width: 0.1em; marker-end: url("#hover-arrow")}
+            .g-node-link-highlight{stroke: #ff5540; stroke-width: 0.25em; marker-end: url("#hover-arrow")}
+            .g-node{cursor: pointer}
+            .filter-by-keywords-dlg .el-radio{margin-right: 15px; font-size: 13px !important; line-height: 28px}
+            .filter-by-keywords-dlg .el-radio__label{padding-left: 5px}
+            .filter-by-keywords-dlg .el-form-item__content{line-height: 32px;}
+            .filter-by-keywords-dlg .el-checkbox{margin-right: 15px; vertical-align: middle;}
+            .filter-by-keywords-dlg .el-checkbox__label{padding-left: 5px; font-size: 13px}
+            .plane-title{font-size: 14px; font-weight: 600; color: #303133; line-height: 28px; margin-right: 10px;}
+            .plane-title::before{content: ''; display: inline-block; width: 3px; height: 13px; background: #409EFF;
+                                 border-radius: 2px; margin-right: 8px; vertical-align: -1px;}
+            .view-plane > .el-card__header > .clearfix{display: flex; align-items: center; flex-wrap: wrap;
+                                                       row-gap: 4px; padding-right: 26px;}
+            .view-plane > .el-card__header > .clearfix > div{display: flex !important; align-items: center; flex-wrap: wrap; row-gap: 4px;}
+            .shortcut-tips{display: flex; position: fixed; left: 30px; top: 20px; pointer-events: none; display: inline-block;}
+            .shortcut-tips p{margin: 2px 0}
+            .el-collapse{background-color: transparent; border-top: 1px solid #ebeef5; border-bottom: 1px solid #ebeef5;}
+            .el-collapse-item__header{background-color: #f5f7fa; font-weight: 600; color: #303133; padding-left: 10px;}
+            .el-collapse-item__wrap{background-color: #fff; border-bottom: 1px solid #ebeef5;}
+            .view-plane .el-collapse-item__content{padding: 8px 8px 12px;}
+            .el-form-item__label{line-height: 30px;}
+            .el-form-item{margin-bottom: 10px;}
+            .el-collapse-item__content{padding-bottom: 5px;}
+            .select-list-plane{max-height: calc(100% - 50px); height: 350px; min-height: 350px; left: 0; top: 0; width: 400px;}
+            /* Flex column: the pills area stretches/scrolls with the panel
+               size while the "Drag here to keep it" well stays glued to the
+               bottom edge. */
+            .select-list-plane .el-card__body{height: calc(100% - 45px); overflow: hidden;
+                                              display: flex; flex-direction: column;}
+            .view-plane{position:fixed; z-index:101; background-color:#fff; display: none; resize: both;
+                        border: 1px solid #dcdfe6; border-radius: 6px; transition: box-shadow .15s;
+                        box-shadow: 0 4px 16px rgba(0, 0, 0, .12);}
+            /* The focused (top-most) floating panel gets a stronger shadow,
+               like the active window of a desktop window manager. */
+            .plane-focused{box-shadow: 0 10px 32px rgba(0, 0, 0, .32) !important;}
+            .view-plane > .el-card__header{padding: 6px 12px; line-height: 28px; user-select: none; cursor: move;
+                                           background: #f5f7fa; border-bottom: 1px solid #ebeef5; min-height: 40px;
+                                           border-radius: 6px 6px 0 0;}
+            .view-plane > .el-card__header .el-button{margin-right: 6px;}
+            .view-plane > .el-card__header .el-button{margin-left: 0}
+            .view-plane > .el-card__body{padding: 8px 12px}
+            .view-plane .el-form-item__label{font-size: 13px}
+            .view-plane .el-input__icon{width: 19px}
+            .search-view-plane{left: 0; top: 0; width: 620px; max-height: 90%}
+            .issuelist-view-plane{left: 0; top: 0; width: 750px; height: 300px; max-height: 100%;}
+            .issuelist-view-content{padding: 0}
+            .issuelist-view-plane > .el-card__body{padding: 0}
+            .issuelist-view-content > .el-table{height: calc(100% - 40px)}
+            .issuelist-view-content .el-table th.el-table__cell>.cell{line-height: 12px; font-size: 12px;}
+            .issuelist-view-content > .el-table td.el-table__cell {font-size:small}
+            .issuelist-view-content > .el-table--mini .el-table__cell{padding: 2px 0}
+            .issuelist-view-content > .el-table__body-wrapper tr{cursor: pointer}
+            .issuelist-view-content .el-table__body-wrapper{overflow: auto; height: 100%;}
+            .issuelist-view-content .el-table .cell{line-height: 17px; white-space: nowrap; text-overflow: ellipsis;}
+            .issuelist-view-content .el-table thead{font-size: 12px}
+            .viewinfo-view-plane{left: calc(50% - 650px); top: calc(50% - 320px); width: 1300px; max-height: 100%;}
+            .viewinfo-view-plane .el-card__body{overflow-y: scroll; height: calc(100% - 50px);}
+            .viewinfo-view-content{padding: 5px 0}
+            .viewinfo-view-content .el-descriptions-item__container{font-size: 12px;}
+            .viewinfo-view-content  .el-descriptions__body{background-color: unset;}
+            .viewinfo-view-content  .el-descriptions-item{vertical-align: middle; line-height: unset; padding-bottom: 0 !important}
+            .viewinfo-view-content .viewinfo-files-button{margin: 0 6px 6px 0;}
+            .viewinfo-view-content  .el-descriptions-item__label{font-weight: bold;}
+            .viewinfo-view-content .el-table th.el-table__cell>.cell{line-height: 12px; font-size: 12px;}
+            .viewinfo-view-content .el-table td.el-table__cell {font-size:small}
+            .viewinfo-view-content .el-table--mini .el-table__cell{padding: 2px 0}
+            .viewinfo-view-content .el-table__body-wrapper tr{cursor: pointer}
+            .viewinfo-view-content .el-table .cell{line-height: 17px; white-space: nowrap; text-overflow: ellipsis;}
+            .viewinfo-view-content .el-table thead{font-size: 12px}
+            .operation-plane{left: calc(100% - 402px - 10px); top: 5px; width: 400px; height: 600px;}
+            .operation-plane .el-form-item{margin-bottom: 1px !important;}
+            .operation-plane .el-card__body{height: calc(100% - 40px); overflow-y: auto; }
+            .tensor-info-plane{left: calc(100% - 402px - 10px); top: 5px; width: 400px; height: 600px;}
+            .tensor-info-plane .el-card__body{height: calc(100% - 40px); overflow-y: auto; }
+            .view-plane .el-input--small .el-input__inner{height: 25px; line-height: 25px;}
+            .view-plane .el-collapse-item__header{height: 23px; line-height: 23px;}
+            .view-plane .el-form-item__label{height: 25px; line-height: 25px;}
+            .view-plane .el-input--small .el-input__icon{height: 25px; line-height: 25px;}
+            .view-plane .el-form-item__label{color: #606266}
+            .view-plane .el-input__inner{color: #303133}
+            .profile-view-plane{left: calc(100% - 502px - 10px); top: 10px; width: 500px; height: 60%}
+            .profile-view-content > .el-table td.el-table__cell {font-size:small}
+            .profile-view-content > .el-table--mini .el-table__cell{padding: 2px 0}
+            .profile-view-content > .el-table__body-wrapper tr{cursor: pointer}
+            .profile-view-content > .el-table {height: 100%}
+            .profile-view-content {padding: 0; height: calc(100% - 40px)}
+            .profile-view-content .el-table .cell{line-height: 17px; white-space: nowrap; text-overflow: ellipsis;}
+            .profile-view-content .el-table thead{font-size: 12px}
+            .profile-view-plane .el-button{margin-left: 0;}
+            .profile-view-plane > .el-card__body{padding: 0px}
+            .profile-view-plane .el-table__body-wrapper{height: calc(100% - 40px); overflow: auto;}
+            .compare-view-content > .el-table{height: 100%}
+            .compare-view-plane{left: calc(50% - min(865px, 50%)); top: calc(100% - 310px); max-width: 100%; padding: 0; height: 300px}
+            .compare-view-plane > .el-card__body{padding: 0}
+            .compare-view-content > .el-table td.el-table__cell {font-size:small}
+            .compare-view-content > .el-table--mini .el-table__cell{padding: 2px 0}
+            .compare-view-content .el-table__body-wrapper tr{cursor: pointer}
+            .compare-view-content .el-table .cell{line-height: 17px; white-space: nowrap; text-overflow: ellipsis;}
+            .compare-view-content .el-table thead{font-size: 12px}
+            .compare-view-content {height: calc(100% - 40px);}
+            .compare-view-plane .el-button{margin-left: 0;}
+            .compare-view-plane .el-table__body-wrapper{overflow: auto; height: calc(100% - 45px)}
+
+
+            .model-info-plane{right: 10px; top: 10px; width: 400px; height: 600px}
+            .model-info-plane .el-input--small .el-input__inner{height: 25px; line-height: 25px;}
+            .model-info-plane .el-collapse-item__header{height: 23px; line-height: 23px;}
+            .model-info-plane .el-form-item__label, .operation-plane .el-form-item__label, .tensor-info-plane .el-form-item__label{height: auto; min-height: 25px; line-height: 18px; padding-top: 4px; white-space: normal; word-break: break-all;}
+            .model-info-plane .el-input--small .el-input__icon{height: 25px; line-height: 25px;}
+            /* Flex rows: the label is itself a flex box matching the 25px
+               input height, so its text stays vertically centered against
+               the input row even when the row grows an expanded detail pane
+               below. The inline margin-left element-ui derives from
+               label-width does not apply under flex, so it is neutralized. */
+            .model-info-plane .el-form-item{display: flex; align-items: flex-start;}
+            .model-info-plane .el-form-item__label{min-height: 25px; padding: 0px 12px 0px 0px; flex: 0 0 auto; display: flex; align-items: center; justify-content: flex-end;}
+            .model-info-plane .el-form-item__content{flex: 1 1 auto; margin-left: 0px !important; min-width: 0px;}
+            .model-info-plane .el-form-item__label{color: #000}
+            .model-info-plane .el-input__inner{color: #000}
+            .model-info-plane .el-form-item{margin-bottom: 1px !important;}
+            .model-info-plane .el-card__body{height: calc(100% - 50px); overflow: scroll;}
+
+            /* .health-check-plane{left: calc(100% - 410px); top: 0; width: 400px; max-height: 100%;}
+            .health-check-plane .el-input--small .el-input__inner{height: 25px; line-height: 25px;}
+            .health-check-plane .el-collapse-item__header{height: 23px; line-height: 23px;}
+            .health-check-plane .el-form-item__label{height: 25px; line-height: 25px;}
+            .health-check-plane .el-input--small .el-input__icon{height: 25px; line-height: 25px;}
+            .health-check-plane .el-form-item__label{color: #000}
+            .health-check-plane .el-input__inner{color: #000}
+            .health-check-plane .el-form-item{margin-bottom: 1px !important;}
+
+            .health-check-content > .el-table td.el-table__cell {font-size:small}
+            .health-check-content > .el-table--mini .el-table__cell{padding: 2px 0}
+            .health-check-content > .el-table__body-wrapper tr{cursor: pointer}
+            .health-check-content > .el-table {height: 100%}
+            .health-check-content {padding: 0; height: calc(100% - 40px)}
+            .health-check-content .el-table .cell{line-height: 17px; white-space: nowrap; text-overflow: ellipsis;}
+            .health-check-content .el-table thead{font-size: 12px} */
+
+            .health-check-plane{left: calc(50% - 600px); top: 10%; width: 1200px; height: 550px}
+            .health-check-plane .el-button{margin-left: 0;}
+            .health-check-plane > .el-card__body{padding: 0px}
+            .health-check-plane .el-table__body-wrapper{height: calc(100% - 40px); overflow: auto;}
+            .health-check-content > .el-table td.el-table__cell {font-size:small}
+            .health-check-content > .el-table--mini .el-table__cell{padding: 2px 0}
+            .health-check-content > .el-table__body-wrapper tr{cursor: pointer}
+            .health-check-content > .el-table {height: 100%}
+            .health-check-content {padding: 0; height: calc(100% - 40px)}
+            .health-check-content .el-table .cell{line-height: 17px; white-space: nowrap; text-overflow: ellipsis;}
+            .health-check-content .el-table thead{font-size: 12px}
+
+            .tree-view-plane{left: 0px; top: 10px; width: 500px; height: calc(100% - 20px)}
+            .tree-view-plane .el-button{margin-left: 0;}
+            .tree-view-plane > .el-card__body{padding: 0px}
+            .tree-view-plane .el-table__body-wrapper{height: calc(100% - 40px); overflow: auto;}
+            .tree-view-content > .el-tree {height: 100%; overflow: scroll;}
+            .tree-view-content {padding: 0; height: calc(100% - 40px)}
+
+            .agent-new-session-plane .el-switch {height: 30px}
+
+            .close-button{padding: 0; font-size: 18px; position: absolute; right: 8px; top: 5px; color: #909399;
+                          transition: color .15s;}
+            .close-button > .el-input__icon{cursor: pointer; line-height: 26px;}
+            .close-button:hover{color: #f56c6c;}
+            /* Selection palette: softened but saturated enough to read on both the
+               white canvas and the dark surfaces - coral for the selected set,
+               emerald for the current node, orchid/azure for the compared style. */
+            .g-node-focused > .g-node-background{stroke-width: 5 !important; stroke: #ff5540 !important}
+            .g-node-focused-highlight > .g-node-background{stroke-width: 5 !important; stroke: #00d98b !important}
+            .g-node-focused-compared > .g-node-background{stroke-width: 5 !important; stroke: #e05ef0 !important}
+            .g-node-focused-compared-highlight > .g-node-background{stroke-width: 5 !important; stroke: #2b9dff !important}
+            .el-card.is-always-shadow{box-shadow: 0 5px 15px 0 rgba(0,0,0,.3)}
+            .search-dlg-content{padding: 5px 0 10px}
+            .search-dlg-content > .el-input{margin-bottom: 8px;}
+            .search-dlg-content > .el-table__empty-block {background-color: #fff;}
+            .search-dlg-content > .el-table td.el-table__cell {font-size:small; padding: 2px 0;}
+            .search-dlg-content > .el-table tr{cursor: pointer}
+            .search-dlg-content > .el-table th.el-table__cell>.cell{padding: 0; font-size: 12px; line-height: 15px; white-space: nowrap; text-overflow: ellipsis;}
+            .search-dlg-content > .el-table--small .el-table__cell{padding: 0 10px;}
+            .search-dlg-content .el-table__body-wrapper{height: calc(100% - 148px); overflow: auto; padding-bottom: 6px;}
+            #bird-eye-view{position:fixed; z-index:100; background-color: #fffc; width: 330px; height: 250px; right: 1em; bottom: 1em;
+                           border: 1px solid #dcdfe6; border-radius: 10px; overflow: hidden;
+                           box-shadow: 0 8px 24px rgba(0, 0, 0, .18); backdrop-filter: blur(6px);}
+            .onnx-dark-theme #bird-eye-view{border-color: #4a4e56;}
+            #bev-canvas{cursor: grab;}
+            #bev-canvas:active{cursor: grabbing;}
+            #bev-canvas{width: 100%; height: 100%}
+            .model-io-view{cursor: pointer;}
+            .select-list-item{margin-left: 0 !important; margin-right: 6px; margin-bottom: 6px}
+            .select-list-content{padding: 5px 0; overflow-x: hidden; flex: 1 1 auto; min-height: 0;
+                                  display: flex; flex-direction: column;}
+            .select-list-toolbar{display: flex; align-items: center; gap: 6px; margin-bottom: 8px;
+                                 flex: 0 0 auto;}
+            .select-list-count{flex: 1; font-size: 12px; color: #909399;}
+            .select-list-pills{flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden;}
+            .select-list-empty{text-align: center; color: #c0c4cc; font-size: 12px; padding: 18px 0;
+                               flex: 1 1 auto;}
+            .onnx-dark-theme .select-list-count{color: #b2b8c2;}
+            .onnx-dark-theme .select-list-empty{color: #767c87;}
+            .kept-nodes-area{padding: 5px 5px 10px 5px; border: 1px dashed #c0c4cc; border-radius: 6px;
+                             text-align: center; color: #909399; user-select: none;
+                             flex: 0 0 auto; min-height: 110px; max-height: 45%; overflow-y: auto;
+                             transition: border-color .2s, background .2s;}
+            .kept-nodes-area:hover{border-color: #409EFF; background: #f0f7ff;}
+            .plane-divider{border: none; border-top: 1px solid #ebeef5; margin: 8px 0; flex: 0 0 auto;}
+            .kept-nodes-clear{float: right; margin-right: 5px; cursor: pointer;}
+            .kept-nodes-clear:hover{font-weight: bold;}
+            /* .el-form-item{margin-bottom: 1px !important;} */
+            .el-collapse-item__header{height: auto; line-height: 30px;}
+            .el-collapse-item__content{padding-bottom: 5px;}
+            .el-button > span{pointer-events: none;}
+            .el-card{transition: none;}
+            .el-collapse-item__header{color: #000}
+            .node-expend-title{font-weight: 600; color: #606266; user-select: none;}
+            .expend-node-plane{line-height: 20px; padding: 8px 10px; background-color: #f5f7fa;
+                               border: 1px solid #ebeef5; border-radius: 4px; margin-top: 4px;
+                               word-wrap: break-word; overflow-x: auto;
+                               font-family: Consolas, Menlo, monospace; font-size: 12px;}
+            #select-nodes-bbox{position: fixed;left: 0; top: 0; border: 2px solid #ff5540; background-color: rgba(255, 85, 64, .10); z-index: 999; user-select: none; pointer-events: none;}
+            .sni-block{margin-bottom: 10px; min-width: 220px;}
+            .sni-block:last-child{margin-bottom: 0;}
+            .sni-title{font-weight: 600; font-size: 14px; margin-bottom: 6px; color: #303133;}
+            .sni-row{display: flex; justify-content: space-between; gap: 18px; font-size: 12px; line-height: 20px;}
+            .sni-label{max-width: 200px; white-space: normal; word-break: break-all; line-height: 16px;
+                       align-self: center; color: #909399;}
+            .sni-value{font-weight: 600; font-family: Consolas, Menlo, monospace; flex: none;}
+            .onnx-dark-theme .sni-title{color: #f0f2f5;}
+            .onnx-dark-theme .sni-label{color: #b2b8c2;}
+            .el-table td.el-table__cell div{white-space: nowrap;}
+            .el-dialog__body{padding: 10px;}
+            .el-dialog{border-radius: 8px;}
+            .el-dialog.is-fullscreen{border-radius: 0;}
+            .el-dialog__header{padding: 14px 16px 8px;}
+            .el-dialog__title{font-size: 16px; font-weight: 600; color: #303133;}
+            .el-dialog__footer{padding: 10px 16px 14px;}
+            /* Shared dialog content system: titled header, grouped sections, footers. */
+            .dlg-title{display: flex; align-items: center; font-size: 16px; font-weight: 600; color: #303133;}
+            .dlg-title i{color: #409EFF; margin-right: 8px; font-size: 18px;}
+            .dlg-sub{font-size: 12px; color: #909399; margin-top: 4px;}
+            .dlg-section{background: #fafbfc; border: 1px solid #ebeef5; border-radius: 6px; padding: 14px 16px; margin-bottom: 14px;}
+            .dlg-section-title{font-size: 13px; font-weight: 600; color: #303133; margin-bottom: 10px;}
+            .dlg-section-title i{color: #409EFF; margin-right: 6px;}
+            .dlg-footer{text-align: right; margin-top: 14px;}
+            .mono-box textarea, .mono-box .el-input__inner{font-family: Consolas, Menlo, monospace; font-size: 12px;
+                                                           color: #476582; background: #fafbfc;}
+            /* Agent dialog: settings sections left, configuration editor right. */
+            .agent-dlg-grid{display: grid; grid-template-columns: 1fr; gap: 14px; align-items: stretch;
+                            flex: 1 1 auto; min-height: 0px;}
+            .agent-config-reset{padding: 4px 8px;}
+            .agent-config-monaco{flex: 1 1 auto; min-height: 220px; min-width: 0px; width: 100%;
+                            border: 1px solid #dcdfe6; border-radius: 4px; overflow: hidden;}
+            .onnx-dark-theme .agent-config-monaco{border-color: #4a4e56;}
+            /* Highlighted native-mode recommendation in the run-mode banner. */
+            .agent-mode-recommend{display: inline-block; margin-right: 8px; padding: 0 8px;
+                            border-radius: 10px; font-size: 11px; font-weight: 600;
+                            color: #ffffff; background: #67c23a;}
+            .agent-mode-node-click{cursor: pointer; transition: box-shadow .15s, border-color .15s;}
+            .agent-mode-node-click:hover{border-color: #409EFF; box-shadow: 0 2px 8px rgba(64, 158, 255, .25);}
+            /* Compact the settings forms: 32px inputs and tighter rows keep
+               the left column short enough to align with the script editor. */
+            .agent-dlg-grid .el-form-item{margin-bottom: 10px;}
+            .agent-dlg-grid .el-form-item__label{line-height: 32px;}
+            .agent-dlg-grid .el-form .el-input__inner{height: 32px; line-height: 32px;}
+            .agent-dlg-grid .dlg-section:last-child{margin-bottom: 0;}
+            /* Both agent windows are window-manager panels: draggable by the
+               header, resizable from both corners, stacked/raised/closed
+               (ESC) like every other floating panel. */
+            .agent-new-session-plane{left: calc(50% - 440px); top: 5vh; width: 880px; height: 86vh;
+                                     min-width: 620px; min-height: 420px; flex-direction: column;}
+            /* The body is a flex column: the intro line and the footer stay
+               pinned while only the settings grid scrolls, so Cancel/Submit
+               are visible at any panel height. */
+            .agent-new-session-plane > .el-card__body{flex: 1 1 auto; min-height: 0px; overflow: hidden;
+                                     display: flex; flex-direction: column;}
+            .agent-new-session-plane .agent-dlg-grid{flex: 1 1 auto; min-height: 0px; overflow-y: auto;}
+            .agent-plane-sub{margin: 0 0 10px 0;}
+            .chat-system-prompt-pre{max-height: 46vh; overflow: auto; margin: 10px 0 0 0; padding: 10px;
+                            font-size: 12px; line-height: 1.5; white-space: pre-wrap; background: #f5f7fa;
+                            border: 1px solid #ebeef5; border-radius: 6px;}
+            .onnx-dark-theme .chat-system-prompt-pre{background: #1f2126; border-color: #4a4e56; color: #e2e5ea;}
+            /* Run-mode banner: highlights where the AGENT runs (the config's
+               top-level mode, from the agent's point of view) with a small
+               topology diagram, so native/remote cannot be misread. */
+            .agent-mode-banner{flex: 0 0 auto; margin: 0 0 12px 0; padding: 8px 12px; border-radius: 8px;
+                               font-size: 12px; line-height: 1.7; border: 1px solid #b3d8ff; background: #ecf5ff;}
+            .agent-mode-banner.agent-mode-remote{border-color: #f5dab1; background: #fdf6ec;}
+            .agent-mode-chip{display: inline-block; margin-right: 8px; padding: 0 8px; border-radius: 10px;
+                             font-weight: 600; font-size: 11px; color: #ffffff; background: #409EFF;}
+            .agent-mode-chip-remote{background: #e6a23c;}
+            /* Topology diagram: two node cards joined by a labeled arrow; the
+               card the agent runs on is highlighted with an accent tag. */
+            .agent-mode-diagram{display: flex; align-items: stretch; justify-content: center; gap: 12px; margin: 8px auto 0 auto; max-width: 560px;}
+            .agent-mode-node{position: relative; flex: 0 0 auto; min-width: 128px; padding: 6px 14px 8px 14px;
+                             text-align: center; background: #ffffff; border: 1px solid #dcdfe6;
+                             border-radius: 8px;}
+            .agent-mode-node-active{border-color: #409EFF; box-shadow: 0 0 0 1px #409EFF inset;}
+            .agent-mode-banner.agent-mode-remote .agent-mode-node-active{border-color: #e6a23c; box-shadow: 0 0 0 1px #e6a23c inset;}
+            .agent-mode-node-title{font-weight: 600; font-size: 12px; color: #303133;}
+            .agent-mode-node-title i{color: #409EFF; margin-right: 2px;}
+            .agent-mode-node-sub{font-size: 11px; color: #909399; line-height: 1.4;}
+            .agent-mode-node-tag{margin-top: 3px; display: inline-block; padding: 0 8px; border-radius: 8px;
+                                 font-size: 10px; font-weight: 600; color: #ffffff; background: #409EFF;}
+            .agent-mode-node-tag-remote{background: #e6a23c;}
+            .agent-mode-arrow{flex: 1 1 auto; display: flex; flex-direction: column; justify-content: center;
+                              align-items: center; min-width: 120px;}
+            .agent-mode-arrow-label{font-size: 11px; color: #909399; margin-bottom: 2px; white-space: nowrap;}
+            .agent-mode-arrow-line{position: relative; width: 100%; height: 2px; background: #c0c4cc; border-radius: 1px;}
+            .agent-mode-arrow-line::after{content: ""; position: absolute; right: -1px; top: -4px;
+                              border-left: 8px solid #c0c4cc; border-top: 5px solid transparent;
+                              border-bottom: 5px solid transparent;}
+            .onnx-dark-theme .agent-mode-node{background: #26282c; border-color: #5a5f6a;}
+            .onnx-dark-theme .agent-mode-node-title{color: #e2e5ea;}
+            .onnx-dark-theme .agent-mode-node-sub{color: #b2b8c2;}
+            .onnx-dark-theme .agent-mode-node-active{border-color: #66b1ff; box-shadow: 0 0 0 1px #66b1ff inset;}
+            .onnx-dark-theme .agent-mode-banner.agent-mode-remote .agent-mode-node-active{border-color: #e6a23c; box-shadow: 0 0 0 1px #e6a23c inset;}
+            .onnx-dark-theme .agent-mode-arrow-line{background: #767c87;}
+            .onnx-dark-theme .agent-mode-arrow-line::after{border-left-color: #767c87;}
+            .onnx-dark-theme .agent-mode-banner{border-color: #3a6db4; background: #26324a; color: #e2e5ea;}
+            .onnx-dark-theme .agent-mode-banner.agent-mode-remote{border-color: #6b5a2e; background: #3a3325;}
+            .onnx-dark-theme .agent-mode-diagram{color: #b2b8c2;}
+            /* Display-only transcript notices (LLM retry attempts, ...). */
+            .chat-msg-notice{width: fit-content; max-width: 90%; margin: 4px auto 10px auto; padding: 3px 10px;
+                             font-size: 12px; border-radius: 10px; color: #b88230;
+                             background: #fdf6ec; border: 1px solid #f5dab1;}
+            .onnx-dark-theme .chat-msg-notice{color: #e6c07b; background: #3a3325; border-color: #6b5a2e;}
+            .plane-footer{flex: 0 0 auto; text-align: right; padding-top: 12px; margin-top: 10px;
+                          border-top: 1px solid #ebeef5;}
+            .onnx-dark-theme .plane-footer{border-top-color: #4a4e56;}
+            /* Both launch-window columns are flex columns whose textarea
+               fills the remaining height (the window is resizable). */
+            /* Grid items default to min-width:auto, so a wide Monaco line
+               would blow the column past the window and push the title
+               buttons out of view - force the column to stay inside. */
+            .agent-dlg-grid > .dlg-section{min-width: 0px; overflow: hidden;}
+            .agent-config-section{display: flex; flex-direction: column; min-height: 0px;}
+            .agent-config-section .el-textarea{flex: 1 1 auto; min-height: 0px; display: flex;}
+            .agent-config-section .el-textarea[style*="display: none"]{flex: 0 0 0px;}
+            .agent-config-section .el-textarea textarea{font-family: Consolas, Menlo, monospace; font-size: 12px;
+                            height: 100%; min-height: 180px; resize: none; box-sizing: border-box;}
+            /* New-issue dialog: title and impact share the first row; node tags live in a scrollable well. */
+            .issue-head-row{display: flex; gap: 10px;}
+            .issue-head-row .issue-title-item{flex: 1;}
+            .issue-head-row .issue-impact-item{width: 300px; flex: none;}
+            .new-issue-dlg-associate-nodes{background: #fafbfc; border: 1px solid #ebeef5; border-radius: 6px;
+                                           padding: 4px 6px; max-height: 130px; overflow: auto;}
+            /* Attached-files dialog toolbar. */
+            .attached-toolbar{display: flex; align-items: center; gap: 12px; margin-bottom: 10px;}
+            .attached-toolbar .el-progress{flex: 1;}
+            /* Dark variants of the dialog content system. */
+            .onnx-dark-theme .dlg-title{color: #f0f2f5;}
+            .onnx-dark-theme .dlg-sub{color: #b2b8c2;}
+            .onnx-dark-theme .dlg-section{background: #26282c; border-color: #4a4e56;}
+            .onnx-dark-theme .dlg-section-title{color: #e2e5ea;}
+            .onnx-dark-theme .mono-box textarea, .onnx-dark-theme .mono-box .el-input__inner{color: #9fb6d0; background: #1f2126;}
+            .onnx-dark-theme .new-issue-dlg-associate-nodes{background: #26282c; border-color: #4a4e56;}
+            .onnx-dark-theme .el-checkbox-button__inner{background-color: #33363c; border-color: #5a5f6a; color: #e2e5ea;}
+            .input-with-double-suffix > input{padding-right: 45px !important}
+            .el-input--suffix .el-input__inner{padding-right: 25px;}
+            .onnx-light-theme .compare-view-column-metrics{background-color: #edfbff !important;}
+            .onnx-light-theme .compare-view-column-metrics{background-color: #edfbff !important;}
+            .onnx-light-theme th.compare-view-column-metrics{background-color: #fafbfc !important;}
+            .onnx-light-theme .compare-view-column-major{background-color: #edffed !important;}
+            .onnx-light-theme th.compare-view-column-major{background-color: #fafbfc !important;}
+            .onnx-light-theme .compare-view-column-major-metrics{background-color: rgb(172, 255, 172) !important;}
+            .onnx-light-theme th.compare-view-column-major-metrics{background-color: #fafbfc !important;}
+            .onnx-light-theme .compare-view-column-compared{background-color: #feebeb !important;}
+            .onnx-light-theme th.compare-view-column-compared{background-color: #fafbfc !important;}
+            .onnx-light-theme .compare-view-column-compared-metrics{background-color: #ffd1d1 !important;}
+            .onnx-light-theme th.compare-view-column-compared-metrics{background-color: #fafbfc !important;}
+            .el-table td.el-table__cell{border-bottom: 1px solid #dcdfe6;}
+            .onnx-light-theme .el-table__body tr.current-row > td.el-table__cell{background-color: #eaf3fe !important;}
+            .onnx-light-theme .el-table__body tr.current-row > td.el-table__cell:first-child{box-shadow: inset 3px 0 0 0 #409EFF;}
+            .el-table td.el-table__cell{border-right: 1px solid #dcdfe6;}
+            .el-table th.el-table__cell{background-color: #fafbfc;}
+            /* Top-left corner resize handle injected into every draggable
+               panel (the native CSS handle only covers the bottom-right). */
+            .plane-resize-nw{position: absolute; left: 0px; top: 0px; width: 14px; height: 14px;
+                             cursor: nw-resize; z-index: 10;}
+            .plane-resize-nw::before{content: ""; position: absolute; left: 3px; top: 3px; width: 8px; height: 8px;
+                                     border-left: 2px solid #c0c4cc; border-top: 2px solid #c0c4cc;
+                                     border-radius: 2px 0px 0px 0px; opacity: 0; transition: opacity .15s;}
+            .view-plane:hover .plane-resize-nw::before{opacity: .85;}
+            .onnx-dark-theme .plane-resize-nw::before{border-color: #6a707c;}
+            .function-buttons{position: fixed; left: 12px; bottom: 12px; user-select: none; display: inline-flex;
+                              gap: 2px; padding: 5px 8px; border-radius: 22px; border: 1px solid #ebeef5;
+                              box-shadow: 0 4px 16px rgba(0, 0, 0, .14); backdrop-filter: blur(8px); z-index: 100;}
+            .function-button{font-size: 20px; width: 34px; height: 34px; line-height: 34px; display: inline-block;
+                             text-align: center; border-radius: 9px; transition: color .15s, background .15s;}
+            .onnx-light-theme .function-buttons{background-color: #ffffffd9;}
+            .onnx-light-theme .function-button{color: #606266;}
+            .onnx-light-theme .function-button:hover{color: #409EFF; background-color: #ecf5ff;}
+            .onnx-dark-theme .function-buttons{background-color: #26282cd9; border-color: #4a4e56;}
+            .onnx-dark-theme .function-button{color: #b2b8c2;}
+            .onnx-dark-theme .function-button:hover{color: #66b1ff; background-color: #33363c;}
+            .highlight-precision-tips{position:fixed; left: 12px; bottom: 72px; font-size: 15px; user-select: none;}
+            .function-button{cursor: pointer;}
+            .node-info-plane-selected-profile{background-color: #eaf3fe; box-shadow: inset 3px 0 0 0 #409EFF;
+                                              border-radius: 4px; padding: 4px 6px; font-weight: 600;}
+            .onnx-dark-theme .node-info-plane-selected-profile{background-color: #3a6db4; box-shadow: inset 3px 0 0 0 #a8d1ff;}
+            .g-node-precision-strongly-fp16 > .g-node-background{fill: #0000ff !important;}
+            .g-node-precision-strongly-int8 > .g-node-background{fill: #00ff00 !important;}
+            .g-node-precision-strongly-fp32 > .g-node-background{fill: #ff0000 !important;}
+            .highlight-precision-tips-item-block-fp16{width: 10px; height: 10px; background-color: #0000ff;margin-left: 10px;}
+            .highlight-precision-tips-item-block-int8{width: 10px; height: 10px; background-color: #00ff00;margin-left: 10px;}
+            .highlight-precision-tips-item-block-fp32{width: 10px; height: 10px; background-color: #ff0000;margin-left: 10px;}
+            .highlight-precision-tips-item{display: flex; align-items: center; justify-content: center; flex-direction: row;}
+            .highlight-code-line{background-color: #ffff00; font-weight: bold;}
+
+            .subgraph-pipline-running-status{width: 100%; height: 100%; z-index: 1000; position: absolute; display: none; left: 0; top: 0;}
+            .subgraph-pipline-running-status > .subgraph-pipline-running-status-content {background-color: #000000aa; width: 100%; height: 100%; text-align: center;}
+            .subgraph-pipline-running-status-content-card{max-width: 1100px; margin: 40px auto; height: calc(100% - 80px);
+                                                          border-radius: 8px; border: 1px solid #4a4e56; background: #1f2126;
+                                                          text-align: left; overflow: hidden;}
+            .subgraph-pipline-running-status-content-card > .el-card__header{background: #26282c; border-bottom: 1px solid #4a4e56; padding: 10px 16px;}
+            .subgraph-pipline-running-status-content-card > .el-card__body {padding: 12px 16px; background-color: #1f2126; color: #d5d8de;
+                                                                            height: calc(100% - 53px); box-sizing: border-box;}
+            .pipeline-status-header{display: flex; align-items: center; gap: 12px;}
+            .pipeline-status-text{font-size: 14px; font-weight: 600; color: #e2e5ea;}
+            .pipeline-status-timer{font-size: 13px; color: #8fc0ff; font-family: Consolas, Menlo, monospace;}
+            .pipeline-console{width: 100%; height: 100%; overflow: auto; white-space: nowrap; text-align: left;}
+            .pipeline-console pre{margin: 0; font-size: 13px; line-height: 1.6; color: #d5d8de;
+                                  font-family: Consolas, Menlo, monospace;}
+            .subgraph-profiling-script-dlg-profiling-script-platform{cursor: pointer}
+            .subgraph-profiling-script-dlg-profiling-script-platform-current{background-color: #00ff00;}
+            .subgraph-profiling-script-dlg-script-tab-buttons > .el-button {margin-left: 5px}
+            .subgraph-profiling-script-dlg-script-tab-buttons > .subgraph-profiling-script-dlg-profiling-script-platform {margin-left: 2px}
+            .operation-plane .el-collapse-item__header {word-break: break-all; white-space: nowrap; overflow: hidden;}
+            textarea::placeholder {color: #dddddd; font-size: 12px}
+            .agent-perf-optimization-configuration{font-size: 12px; font-family: monospace;}
+            /* Bottom-left, resting 70px above the function dock so the buttons
+               stay reachable while the panel is open. Flex column so the
+               sessions table height follows the panel size. */
+            .agent-sessions-plane{left: 20px; right: auto; top: auto; bottom: 70px; width: 720px;
+                                  height: 380px; min-height: 300px; flex-direction: column;}
+            .agent-sessions-plane .el-card__body{flex: 1 1 auto; min-height: 0px;
+                                                 display: flex; flex-direction: column;}
+            .agent-sessions-content{padding: 8px 0; flex: 1 1 auto; min-height: 0px;
+                                    display: flex; flex-direction: column;}
+            .agent-sessions-content .el-table{flex: 0 0 auto;}
+            .agent-sessions-content .el-button.is-circle{padding: 5px;}
+            .agent-sessions-content .el-button + .el-button{margin-left: 6px;}
+            .agent-sessions-empty{text-align: center; color: #c0c4cc; font-size: 12px; padding: 12px 0 4px;}
+            .agent-detail-row{display: flex; gap: 12px; font-size: 13px; line-height: 24px;}
+            .agent-detail-label{width: 100px; flex: none; color: #909399;}
+            .onnx-dark-theme .agent-detail-label{color: #b2b8c2;}
+            .agent-detail-link{color: #409EFF; text-decoration: none; word-break: break-all;}
+            .agent-detail-node-link{cursor: pointer;}
+            .agent-detail-node-link:hover{text-decoration: underline;}
+            .agent-detail-pre{margin: 0; font-family: Consolas, Menlo, monospace; font-size: 12px; line-height: 1.6;
+                              white-space: pre-wrap; word-break: break-all; max-height: 180px; overflow: auto;}
+            .agent-detail-pre-scroll{max-height: 240px; padding: 8px 10px; border: 1px solid #e4e7ed; border-radius: 6px; background: #fafbfc;}
+            .onnx-dark-theme .agent-detail-pre-scroll{border-color: #4a4e56; background: #26282c;}
+            /* The subtitle carries the dropped file's name, which can be one
+               very long unbreakable token: wrap it fully instead of letting
+               it overflow the 440px dialog. */
+            .drop-upload-dlg .dlg-sub{white-space: normal; word-break: break-all; line-height: 1.5;}
+            .drop-upload-hint{margin-top: 10px; font-size: 12px; color: #909399; text-align: center;}
+            .drop-upload-blocked{text-align: center;}
+            .drop-upload-open-btn{margin-top: 10px; text-decoration: none; display: inline-block;}
+            .onnx-dark-theme .drop-upload-hint{color: #767c87;}
+            .agent-detail-note{font-size: 12px; color: #909399;}
+            .onnx-dark-theme .agent-detail-note{color: #767c87;}
+            /* The detail sections scroll inside the dialog body so the footer
+               actions stay in reach no matter how long the script/config is. */
+            /* Session detail: a draggable/resizable window-manager panel. */
+            .agent-session-detail-plane{left: 10vw; top: 6vh; width: 80vw; height: 82vh;
+                            min-width: 640px; min-height: 400px; flex-direction: column;}
+            .agent-session-detail-plane > .el-card__body{flex: 1 1 auto; min-height: 0px; overflow: hidden;
+                            display: flex; flex-direction: column;}
+            .agent-detail-scroll{flex: 1 1 auto; min-height: 0px; overflow-y: auto;}
+            /* Two-column section rows; destructive actions left, primary right. */
+            .agent-detail-columns{display: flex; gap: 12px; align-items: stretch;}
+            .agent-detail-columns > .dlg-section{flex: 1 1 0; min-width: 0;}
+            .agent-detail-footer{display: flex; align-items: center;}
+            .agent-detail-footer-spacer{flex: 1;}
+            /* History Messages log: one timestamped row per status message. */
+            .agent-history{padding: 8px 10px; border: 1px solid #e4e7ed; border-radius: 6px; background: #fafbfc;
+                           max-height: 260px; overflow-y: auto;}
+            .onnx-dark-theme .agent-history{border-color: #4a4e56; background: #26282c;}
+            .agent-history-row{display: flex; gap: 8px; align-items: baseline; font-family: Consolas, Menlo, monospace; font-size: 12px; line-height: 1.8;}
+            .agent-history-time{color: #909399; flex: 0 0 auto;}
+            .onnx-dark-theme .agent-history-time{color: #767c87;}
+            .agent-history-status{flex: 0 0 76px; font-weight: 600; color: #606266;}
+            .onnx-dark-theme .agent-history-status{color: #b2b8c2;}
+            .agent-history-status-running{color: #67C23A;}
+            .agent-history-status-completed{color: #67C23A;}
+            .agent-history-status-error{color: #F56C6C;}
+            .agent-history-status-stopped{color: #909399;}
+            .agent-history-status-console{color: #c0c4cc; font-weight: 400;}
+            .onnx-dark-theme .agent-history-status-console{color: #5f6570;}
+            .agent-history-row-console .agent-history-text{color: #909399;}
+            .onnx-dark-theme .agent-history-row-console .agent-history-text{color: #8b919c;}
+            /* Console/log lines keep their embedded newlines readable. */
+            .agent-history-text{word-break: break-all; min-width: 0px; white-space: pre-wrap;}
+
+            /* ---- Chat Agent plane (standard draggable view-plane) ---- */
+            .chat-agent-active{color: #409EFF !important;}
+            /* Default placement: horizontally centered, flush with the
+               bottom edge, half the viewport wide and 45% tall. top/left
+               are used (not bottom/transform) so header dragging and the
+               bottom-right resize handle keep their normal behavior. */
+            .chat-agent-plane{width: 50vw; min-width: 480px;
+                              left: calc(50% - max(480px, 50vw) / 2); right: auto;
+                              top: 55vh; height: 45vh; min-height: 240px;
+                              flex-direction: column; overflow: hidden;}
+            .chat-agent-plane .el-card__body{flex: 1 1 auto; display: flex; flex-direction: column;
+                                             min-height: 0px; padding: 0px;}
+            .chat-agent-logo{color: #409EFF;}
+            /* Sessions live in a horizontal strip under the header so the
+               transcript gets the panel's full width. */
+            .chat-agent-sessions-bar{flex: 0 0 auto; display: flex; align-items: center; gap: 6px;
+                                     padding: 6px 10px; border-bottom: 1px solid #ebeef5; background: #fafbfc;}
+            .onnx-dark-theme .chat-agent-sessions-bar{border-bottom-color: #4a4e56; background: #1f2126;}
+            .chat-agent-sessions-scroll{flex: 1 1 auto; display: flex; gap: 6px; overflow-x: auto; min-width: 0px;
+                                        scrollbar-width: none; -ms-overflow-style: none;}
+            .chat-agent-sessions-scroll::-webkit-scrollbar{display: none;}
+            .chat-agent-new{flex: 0 0 auto; display: flex; align-items: center; justify-content: center;
+                            font-size: 13px; color: #409EFF; border: 1px dashed #c6e2ff; border-radius: 8px;
+                            width: 26px; height: 24px; cursor: pointer;
+                            transition: background .15s, border-color .15s;}
+            .chat-agent-new i{display: block; line-height: 1;}
+            .chat-agent-new:hover{background: #ecf5ff; border-color: #409EFF;}
+            .onnx-dark-theme .chat-agent-new{border-color: #3a6db4;}
+            .onnx-dark-theme .chat-agent-new:hover{background: #2a3242;}
+            .chat-agent-session{flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px; font-size: 12px;
+                                color: #606266; padding: 4px 10px; border-radius: 12px; cursor: pointer;
+                                max-width: 180px; border: 1px solid transparent;
+                                transition: background .15s, color .15s, border-color .15s;}
+            .chat-agent-session:hover{background: #ecf5ff;}
+            .chat-agent-session-current{background: #eaf3fe; color: #409EFF; font-weight: 600; border-color: #c6e2ff;}
+            .onnx-dark-theme .chat-agent-session{color: #b2b8c2;}
+            .onnx-dark-theme .chat-agent-session:hover{background: #2a3242;}
+            .onnx-dark-theme .chat-agent-session-current{background: #3a6db4; color: #ffffff; border-color: #3a6db4;}
+            .chat-agent-session-title{overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0px;}
+            .chat-agent-session-close{flex: 0 0 auto; font-size: 12px; opacity: 0; transition: opacity .15s, color .15s;}
+            .chat-agent-session:hover .chat-agent-session-close{opacity: .7;}
+            .chat-agent-session-close:hover{color: #F56C6C; opacity: 1;}
+            .chat-agent-main{flex: 1 1 auto; display: flex; flex-direction: column; min-width: 0px; min-height: 0px;}
+            .chat-msg-pending{opacity: .55;}
+            .chat-agent-transcript{flex: 1 1 auto; overflow-y: auto; padding: 14px 14px 6px 14px; min-height: 0px;}
+            .chat-msg{max-width: 92%; margin-bottom: 10px; padding: 8px 12px; border-radius: 12px; font-size: 13px;
+                      line-height: 1.65; word-break: break-word; white-space: pre-wrap; animation: chat-msg-in .18s ease-out;}
+            @keyframes chat-msg-in{from{transform: translateY(6px); opacity: 0;} to{transform: translateY(0px); opacity: 1;}}
+            .chat-msg-user{margin-left: auto; background: #409EFF; color: #ffffff; border-bottom-right-radius: 4px;}
+            .chat-msg-assistant{margin-right: auto; background: #f5f7fa; color: #303133; border: 1px solid #ebeef5; border-bottom-left-radius: 4px; white-space: normal;}
+            .onnx-dark-theme .chat-msg-assistant{background: #2d2f34; color: #e2e5ea; border-color: #4a4e56;}
+            .chat-msg-md p{margin: 4px 0px;}
+            .chat-msg-md pre{background: #1f2126; color: #e2e5ea; border: 1px solid #4a4e56; border-radius: 8px; padding: 8px 10px; overflow-x: auto;
+                             font-size: 12px; line-height: 1.5;}
+            .chat-msg-md code{font-family: Consolas, Menlo, monospace; font-size: 12px;}
+            /* Inline code (not inside a pre block): visibly chip-styled. */
+            .chat-msg-md :not(pre) > code{background: #ffffff; border: 1px solid #dcdfe6; border-radius: 4px;
+                                          padding: 1px 5px; margin: 0px 1px; color: #476582; word-break: break-all;}
+            .onnx-dark-theme .chat-msg-md :not(pre) > code{background: #1f2126; border-color: #4a4e56; color: #a8d1ff;}
+            .chat-msg-user .chat-msg-md :not(pre) > code{background: rgba(255, 255, 255, .18); border-color: rgba(255, 255, 255, .35); color: #ffffff;}
+            .chat-msg-md ul, .chat-msg-md ol{padding-left: 18px; margin: 4px 0px;}
+            .chat-msg-md .katex-display{margin: 8px 0px; overflow-x: auto; overflow-y: hidden;}
+            .chat-msg-md table{border-collapse: collapse; margin: 6px 0px;}
+            .chat-msg-md th, .chat-msg-md td{border: 1px solid #dcdfe6; padding: 3px 8px; font-size: 12px; color: #303133;}
+            .chat-msg-md th{background: #fafbfc; font-weight: 600;}
+            .onnx-dark-theme .chat-msg-md th, .onnx-dark-theme .chat-msg-md td{border-color: #5a5f6a; color: #e2e5ea;}
+            .onnx-dark-theme .chat-msg-md th{background: #26282c;}
+            /* Live charts rendered from chart code fences. */
+            .chat-chart{width: 100%; margin: 6px 0px; border: 1px solid #ebeef5; border-radius: 8px;
+                        background: #ffffff; overflow: hidden;}
+            .onnx-dark-theme .chat-chart{border-color: #4a4e56; background: #1f2126;}
+            /* pv:// interaction links: chip-like, clearly clickable. */
+            .chat-msg-md a[href^="pv://"]{color: #409EFF; text-decoration: none; border-bottom: 1px dashed #a0cfff;
+                                          cursor: pointer; padding: 0px 2px; border-radius: 4px;
+                                          transition: background .15s, border-color .15s;}
+            .chat-msg-md a[href^="pv://"]:hover{background: #ecf5ff; border-bottom-style: solid;}
+            .onnx-dark-theme .chat-msg-md a[href^="pv://"]{color: #a8d1ff; border-bottom-color: #3a6db4;}
+            .onnx-dark-theme .chat-msg-md a[href^="pv://"]:hover{background: #2a3242;}
+            .chat-msg-streaming::after{content: "▍"; color: #409EFF; animation: chat-caret 1s step-end infinite;}
+            @keyframes chat-caret{50%{opacity: 0;}}
+            .chat-tools{display: flex; flex-wrap: wrap; gap: 6px; margin: -4px 0px 10px 0px;}
+            .chat-tool-chip{display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: #409EFF;
+                            background: #ecf5ff; border: 1px solid #d9ecff; border-radius: 10px; padding: 2px 8px;
+                            font-family: Consolas, Menlo, monospace; max-width: 100%; overflow: hidden;
+                            text-overflow: ellipsis; white-space: nowrap;}
+            .onnx-dark-theme .chat-tool-chip{background: #2a3242; border-color: #3a6db4; color: #a8d1ff;}
+            .chat-tool-chip{cursor: pointer;}
+            .chat-tool-call-pre{margin: 0px; font-family: Consolas, Menlo, monospace; font-size: 12px; line-height: 1.6;
+                                white-space: pre-wrap; word-break: break-all; max-height: 260px; overflow: auto;
+                                padding: 8px 10px; border: 1px solid #e4e7ed; border-radius: 6px; background: #fafbfc;}
+            .onnx-dark-theme .chat-tool-call-pre{border-color: #4a4e56; background: #1f2126;}
+            /* Floating tool-call detail: formatted code / pretty JSON. */
+            .chat-tool-tipbox{position: fixed; transform: translateY(-100%); z-index: 3000; margin: 0px;
+                              max-width: 520px; max-height: 320px; overflow: auto; padding: 10px 12px;
+                              font-family: Consolas, Menlo, monospace; font-size: 12px; line-height: 1.55;
+                              white-space: pre-wrap; word-break: break-all; border-radius: 8px;
+                              background: #1f2126; color: #e2e5ea; border: 1px solid #4a4e56;
+                              box-shadow: 0 6px 24px rgba(0, 0, 0, .35); pointer-events: none;}
+            .chat-typing{display: inline-flex; gap: 4px; padding: 10px 12px;}
+            .chat-typing span{width: 6px; height: 6px; border-radius: 50%; background: #409EFF; opacity: .4;
+                              animation: chat-typing 1.2s infinite;}
+            .chat-typing span:nth-child(2){animation-delay: .2s;}
+            .chat-typing span:nth-child(3){animation-delay: .4s;}
+            @keyframes chat-typing{0%, 60%, 100%{transform: translateY(0px); opacity: .4;} 30%{transform: translateY(-4px); opacity: 1;}}
+            .chat-empty{text-align: center; color: #b0b3b8; padding: 48px 24px; font-size: 13px; line-height: 1.8;}
+            .chat-empty i{font-size: 40px; display: block; margin-bottom: 10px; color: #d9ecff;}
+            .onnx-dark-theme .chat-empty{color: #767c87;}
+            .chat-agent-inputbar{flex: 0 0 auto; display: flex; align-items: flex-end; gap: 8px; padding: 10px 12px;
+                                 border-top: 1px solid #ebeef5;}
+            .onnx-dark-theme .chat-agent-inputbar{border-top-color: #4a4e56;}
+            .chat-agent-inputbar textarea{flex: 1 1 auto; resize: none; border: 1px solid #dcdfe6; border-radius: 10px;
+                                          padding: 8px 10px; font-size: 13px; line-height: 1.5; outline: none;
+                                          font-family: inherit; color: #303133; background: #ffffff;
+                                          transition: border-color .15s, box-shadow .15s;}
+            .chat-agent-inputbar textarea:focus{border-color: #409EFF; box-shadow: 0 0 0 2px rgba(64, 158, 255, .15);}
+            .onnx-dark-theme .chat-agent-inputbar textarea{background: #1f2126; border-color: #4a4e56; color: #e2e5ea;}
+            .chat-send-btn{flex: 0 0 auto; margin-bottom: 2px;}
+            .chat-editor{flex: 1 1 auto; min-height: 40px; max-height: 140px; overflow-y: auto;
+                         border: 1px solid #dcdfe6; border-radius: 10px; padding: 8px 10px;
+                         font-size: 13px; line-height: 1.6; outline: none; color: #303133; background: #ffffff;
+                         white-space: pre-wrap; word-break: break-word;
+                         transition: border-color .15s, box-shadow .15s;}
+            .chat-editor:focus{border-color: #409EFF; box-shadow: 0 0 0 2px rgba(64, 158, 255, .15);}
+            .chat-editor:empty::before{content: attr(data-placeholder); color: #b0b3b8; pointer-events: none;}
+            .onnx-dark-theme .chat-editor{background: #1f2126; border-color: #4a4e56; color: #e2e5ea;}
+            .onnx-dark-theme .chat-editor:empty::before{color: #767c87;}
+            .chat-node-chip{display: inline-flex; align-items: center; gap: 3px; vertical-align: baseline;
+                            font-size: 12px; line-height: 18px; padding: 0px 6px; margin: 0px 1px;
+                            border-radius: 10px; background: #ecf5ff; border: 1px solid #c6e2ff; color: #409EFF;
+                            user-select: none; cursor: pointer; white-space: nowrap;}
+            .onnx-dark-theme .chat-node-chip{background: #2a3242; border-color: #3a6db4; color: #a8d1ff;}
+            .chat-node-chip-close{font-size: 11px; opacity: .6;}
+            .chat-node-chip-close:hover{opacity: 1; color: #F56C6C;}
+            .chat-msg-user .chat-node-chip{background: rgba(255, 255, 255, .2); border-color: rgba(255, 255, 255, .45); color: #ffffff;}
+            .chat-selection-menu{position: fixed; z-index: 1600; display: inline-flex; align-items: center; gap: 5px;
+                                 padding: 6px 12px; border-radius: 16px; font-size: 12px; cursor: pointer;
+                                 background: #409EFF; color: #ffffff; box-shadow: 0 4px 14px rgba(64, 158, 255, .4);
+                                 user-select: none; transition: transform .12s, box-shadow .12s;}
+            .chat-selection-menu:hover{transform: translateY(-1px); box-shadow: 0 6px 18px rgba(64, 158, 255, .5);}
+            /* Compact sessions list: smaller text and tighter rows. */
+            .agent-sessions-plane .plane-title{font-size: 13px; font-weight: 600;}
+            .agent-sessions-plane .el-table{font-size: 10px;}
+            .agent-sessions-plane .el-table .cell{font-size: 10px; line-height: 16px;}
+            .agent-sessions-plane .el-table .el-tag--mini{font-size: 10px; height: 18px; line-height: 16px; padding: 0 4px;}
+            .agent-sessions-plane .el-table td, .agent-sessions-plane .el-table th{padding: 2px 0;}
+            .agent-sessions-plane .el-table .el-button--mini.is-circle{padding: 4px;}
+            .onnx-dark-theme .agent-sessions-empty{color: #767c87;}
+        </style>
+        <script type="text/javascript" src="/static/version.js"></script>
+        <script type="text/javascript" src="/static/depends/vue.js"></script>
+        <script type="text/javascript" src="/static/depends/element-ui.js"></script>
+        <script type="text/javascript" src="/static/depends/marked.min.js"></script>
+        <script type="text/javascript" src="/static/depends/purify.min.js"></script>
+        <!-- echarts and katex must load BEFORE monaco's AMD loader: once
+             define.amd exists, their UMD wrappers register as AMD modules
+             and never set the window globals. -->
+        <script type="text/javascript" src="/static/depends/echarts.min.js"></script>
+        <link rel="stylesheet" href="/static/depends/katex/katex.min.css">
+        <script type="text/javascript" src="/static/depends/katex/katex.min.js"></script>
+        <script type="text/javascript" src="/static/depends/monaco/min/vs/loader.js"></script>
+        <meta name="onnx-json-url" content=""/>
+    </head>
+    <body>
+        <script type="text/javascript">
+            const storage_theme = localStorage.getItem(pv_storage_key("global_theme"));
+            if(storage_theme == "dark"){
+                document.body.classList.add("onnx-dark-theme");
+            }else{
+                document.body.classList.add("onnx-light-theme");
+            }
+        </script>
+        <div id="addition-ui">
+            <input style="display: none;" type="file" id="file-broswer" accept="*" ref="file_broswer"/>
+            <div id="graph-container">
+                <svg id="screen" width="1000" height="2000" xmlns="http://www.w3.org/2000/svg" version="1.1">
+                    <defs>
+                        <marker
+                        id="arrow"
+                        viewBox="0 0 10 10"
+                        refX="5"
+                        refY="5"
+                        markerWidth="6"
+                        markerHeight="6" markerUnits="strokeWidth" stroke="context-stroke" fill="context-fill"
+                        orient="auto-start-reverse">
+                        <path d="M 0 0 L 10 5 L 0 10 z" />
+                        </marker>
+                    </defs>
+                    <defs>
+                        <marker
+                        id="hover-arrow"
+                        viewBox="0 0 10 10"
+                        refX="5"
+                        refY="5"
+                        markerWidth="6"
+                        markerHeight="6" markerUnits="strokeWidth" stroke="context-stroke" fill="context-fill"
+                        orient="auto-start-reverse">
+                        <path d="M 0 0 L 10 5 L 0 10 z" />
+                        </marker>
+                    </defs>
+                </svg>
+                <div id="select-nodes-bbox"></div>
+                <div id="select-nodes-info">
+                    <div v-if="selected_nodes_summary.show">
+                        <div v-if="selected_nodes_summary.selected.show" class="sni-block">
+                            <div class="sni-title">Selected {{selected_nodes_summary.selected.total_nodes}} nodes</div>
+                            <div class="sni-row"><span class="sni-label">{{profile_name}}</span><span class="sni-value">{{Math.round(selected_nodes_summary.selected.major_latency * 10000) / 10000}} ms</span></div>
+                            <div class="sni-row" v-if="with_kernel_match_report"><span class="sni-label">{{profile_name_compared}}</span><span class="sni-value">{{Math.round(selected_nodes_summary.selected.compared_latency * 10000) / 10000}} ms</span></div>
+                            <div class="sni-row" v-if="with_kernel_match_report"><span class="sni-label">Diff</span><span class="sni-value">{{Math.round((selected_nodes_summary.selected.major_latency - selected_nodes_summary.selected.compared_latency) * 10000) / 10000}} ms</span></div>
+                        </div>
+                        <div v-if="selected_nodes_summary.realtime.show" class="sni-block">
+                            <div class="sni-title">Selecting {{selected_nodes_summary.realtime.total_nodes}} nodes</div>
+                            <div class="sni-row"><span class="sni-label">{{profile_name}}</span><span class="sni-value">{{Math.round(selected_nodes_summary.realtime.major_latency * 10000) / 10000}} ms</span></div>
+                            <div class="sni-row" v-if="with_kernel_match_report"><span class="sni-label">{{profile_name_compared}}</span><span class="sni-value">{{Math.round(selected_nodes_summary.realtime.compared_latency * 10000) / 10000}} ms</span></div>
+                            <div class="sni-row" v-if="with_kernel_match_report"><span class="sni-label">Diff</span><span class="sni-value">{{Math.round((selected_nodes_summary.realtime.major_latency - selected_nodes_summary.realtime.compared_latency) * 10000) / 10000}} ms</span></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <el-card ref="node_info_plane" class="view-plane operation-plane" :style="{display: (node_info_dlg.show ? 'block' : 'none')}">
+                <div slot="header" class="clearfix">
+                  <span class="plane-title">Node Info ({{node_info_dlg.current_node_id}})</span>
+                  <span class="close-button"><i @click="node_info_dlg.show=false" class="el-input__icon el-icon-error avoid-pointer-event"></i></span>
+                </div>
+                <el-collapse v-model="node_info_dlg.active_collapse">
+                    <el-collapse-item  title="Properties" name="1">
+                        <el-form label-width="100px">
+                            <el-form-item label="Type:"><el-input size="small" readonly v-model="node_info_dlg.current_node.raw.optype"></el-input></el-form-item>
+                            <el-form-item label="Name:"><el-input size="small" readonly v-model="node_info_dlg.current_node.raw.name">
+                                <i slot="suffix" @click="scroll_to_nodes(node_info_dlg.current_node.raw.idd)" class="el-input__icon el-icon-view model-io-view"></i>
+                            </el-input></el-form-item>
+                            <el-form-item label="Domain:"><el-input size="small" readonly :value="node_domain_display(node_info_dlg.current_node)"></el-input></el-form-item>
+                        </el-form>
+                    </el-collapse-item>
+                    <el-collapse-item title="Attributes" name="2" v-if="node_info_dlg.current_node.raw.attrs.length > 0">
+                        <el-form label-width="100px">
+                            <el-form-item :key="index" v-for="(attr, index) in node_info_dlg.current_node.raw.attrs" :label="attr.name + ':'">
+                                 <el-input size="small" readonly v-model="attr.value_show">
+                                    <i slot="suffix" @click="expend_node_tensor(attr)" class="el-input__icon model-io-view" :class="{'el-icon-minus': attr.expend, 'el-icon-plus': !attr.expend}"></i>
+                                </el-input>
+                                <div v-if="attr.expend" class="expend-node-plane">
+                                    <span class="node-expend-title">name: </span><span>{{attr.name}}</span><br/>
+                                    <span class="node-expend-title">dtype: </span><span>{{attr.dtype}}</span><br/>
+                                    <div v-if="attr.shape != null"><span class="node-expend-title">shape: </span><span>[{{attr.shape.join(", ")}}]</span></div>
+                                    <span class="node-expend-title">data: </span><br/><span>{{attr.value}}</span>
+                                </div>
+                            </el-form-item>
+                        </el-form>
+                    </el-collapse-item>
+                    <el-collapse-item title="Inputs" name="3" v-if="node_info_dlg.current_inputs_value.length > 0">
+                        <el-form label-width="100px">
+                            <el-form-item :key="index" v-for="(input, index) in node_info_dlg.current_inputs_value" :label="input.label">
+                                <el-input size="small" :class="{'input-with-double-suffix': input.category == 'variable'}" readonly v-model="input.title">
+                                    <i v-if="input.category == 'variable' && input.reference_nodes.length > 0" slot="suffix" @click="scroll_to_nodes(...input.reference_nodes)" class="el-input__icon el-icon-view model-io-view"></i>
+                                    <i slot="suffix" @click="expend_node_tensor(input)" class="el-input__icon model-io-view" :class="{'el-icon-minus': input.expend, 'el-icon-plus': !input.expend}"></i>
+                                </el-input>
+                                <div v-if="input.expend" class="expend-node-plane">
+                                    <div v-if="input.reference_nodes.length > 0">
+                                        <el-button style="margin-left: 2px" size="mini" round v-for="(n, i) in input.reference_nodes" :key="i+'.input.reference_nodes'" @click="scroll_to_nodes(n)">{{input.reference_nodes_optype[i]}}</el-button>
+                                    </div>
+                                    <span class="node-expend-title">name: </span><span>{{input.name}}</span><br/>
+                                    <span class="node-expend-title">category: </span><span>{{input.category}}</span><br/>
+                                    <div v-if="input.category == 'initializer' && input.metrics != null"><span class="node-expend-title">metrics: </span><br/><span v-html="input.metrics"></span><br/></div>
+                                    <span class="node-expend-title">dtype: </span><span>{{input.dtype}}</span><br/>
+                                    <div v-if="input.shape != null"><span class="node-expend-title">shape: </span><span>[{{input.shape.join(", ")}}]</span></div>
+                                    <div v-if="input.category == 'initializer'"><span class="node-expend-title">data: </span><br/><span>[{{input.data_view.join(", ")}}{{input.data_view.length < input.total_element ? ', ...' : ''}}]</span></div>
+                                </div>
+                            </el-form-item>
+                        </el-form>
+                    </el-collapse-item>
+                    <el-collapse-item title="Outputs" name="4" v-if="node_info_dlg.current_outputs_value.length > 0">
+                        <el-form label-width="100px">
+                            <el-form-item :key="index" v-for="(output, index) in node_info_dlg.current_outputs_value" :label="output.label">
+                                <el-input size="small" :class="{'input-with-double-suffix': output.category == 'variable'}" readonly v-model="output.title">
+                                    <i v-if="output.category == 'variable' && output.reference_nodes.length > 0" slot="suffix" @click="scroll_to_nodes(...output.reference_nodes)" class="el-input__icon el-icon-view model-io-view"></i>
+                                    <i slot="suffix" @click="expend_node_tensor(output)" class="el-input__icon model-io-view" :class="{'el-icon-minus': output.expend, 'el-icon-plus': !output.expend}"></i>
+                                </el-input>
+                                <div v-if="output.expend" class="expend-node-plane">
+                                    <div v-if="output.reference_nodes.length > 0">
+                                        <el-button style="margin-left: 2px" size="mini" round v-for="(n, i) in output.reference_nodes" :key="i+'.output.reference_nodes'" @click="scroll_to_nodes(n)">{{output.reference_nodes_optype[i]}}</el-button>
+                                    </div>
+                                    <span class="node-expend-title">name: </span><span>{{output.name}}</span><br/>
+                                    <span class="node-expend-title">category: </span><span>{{output.category}}</span><br/>
+                                    <span class="node-expend-title">dtype: </span><span>{{output.dtype}}</span><br/>
+                                    <div v-if="output.shape != null"><span class="node-expend-title">shape: </span><span>[{{output.shape.join(", ")}}]</span></div>
+                                    <div v-if="output.category == 'initializer'"><span class="node-expend-title">data: </span><br/><span>[{{output.data_view.join(", ")}}{{output.data_view.length < output.total_element ? ', ...' : ''}}]</span></div>
+                                </div>
+                            </el-form-item>
+                        </el-form>
+                    </el-collapse-item>
+                    <el-collapse-item :title="profile_name" name="5" v-if="node_info_dlg.current_profile_list.length > 0">
+                        <el-form label-width="100px">
+                            <div :class="{'node-info-plane-selected-profile': node_info_dlg.current_node.current_focus_profile == index}" :key="index + 'node_info'" v-for="(profile, index) in node_info_dlg.current_profile_list">
+                                <el-form-item label="Name:"><el-input size="small" readonly v-model="profile.Name"><i slot="suffix" @click="node_info_profile_locate_to(node_info_dlg.current_node, profile, 'major', index)" class="el-input__icon el-icon-view model-io-view"></i></el-input></el-form-item>
+                                <el-form-item label="TacticName:"><el-input size="small" readonly v-model="profile.TacticName"></el-input></el-form-item>
+                                <el-form-item label="LayerType:"><el-input size="small" readonly v-model="profile.LayerType"></el-input></el-form-item>
+                                <el-form-item label="Latency (ms):"><el-input size="small" readonly v-model="profile.Latency"></el-input></el-form-item>
+                                <el-form-item label="Details:"><el-input size="small" readonly v-model="profile.details_title">
+                                    <i slot="suffix" @click="expend_profile_details(profile)" class="el-input__icon model-io-view" :class="{'el-icon-minus': profile.expend, 'el-icon-plus': !profile.expend}"></i>
+                                </el-input>
+                                <div v-if="profile.expend" class="expend-node-plane">
+                                    <pre style="margin: 0; font-weight: normal; font-size: 12px">{{profile.details_title}}</pre>
+                                </div>
+                                </el-form-item>
+                            </div>
+                        </el-form>
+                    </el-collapse-item>
+                    <el-collapse-item :title="profile_name_compared" name="6" v-if="node_info_dlg.current_profile_compared_list.length > 0">
+                        <el-form label-width="100px">
+                            <div :key="index + 'compared_node_info'" v-for="(profile, index) in node_info_dlg.current_profile_compared_list">
+                                <el-form-item label="Name:"><el-input size="small" readonly v-model="profile.Name"><i slot="suffix" @click="node_info_profile_locate_to(node_info_dlg.current_node, profile, 'compared', index)" class="el-input__icon el-icon-view model-io-view"></i></el-input></el-form-item>
+                                <el-form-item label="TacticName:"><el-input size="small" readonly v-model="profile.TacticName"></el-input></el-form-item>
+                                <el-form-item label="LayerType:"><el-input size="small" readonly v-model="profile.LayerType"></el-input></el-form-item>
+                                <el-form-item label="Latency (ms):"><el-input size="small" readonly v-model="profile.Latency"></el-input></el-form-item>
+                                <el-form-item label="Details:">
+                                    <el-input size="small" readonly v-model="profile.details_title">
+                                        <i slot="suffix" @click="expend_profile_details(profile)" class="el-input__icon model-io-view" :class="{'el-icon-minus': profile.expend, 'el-icon-plus': !profile.expend}"></i>
+                                    </el-input>
+                                    <div v-if="profile.expend" class="expend-node-plane">
+                                        <pre style="margin: 0; font-weight: normal; font-size: 12px">{{profile.details_title}}</pre>
+                                    </div>
+                                </el-form-item>
+                            </div>
+                        </el-form>
+                    </el-collapse-item>
+                </el-collapse>
+                <div v-if="node_info_dlg.current_node.type == 'input' || node_info_dlg.current_node.type == 'output'" style="padding: 15px 10px">
+                    <el-button type="default" size="mini" @click="show_model_info_dlg(true, false)">Show All Inputs/Outputs</el-button>
+                </div>
+            </el-card>
+
+            <el-card ref="tensor_info_plane" class="view-plane tensor-info-plane" :style="{display: (tensor_info_dlg.show ? 'block' : 'none')}">
+                <div slot="header" class="clearfix">
+                  <span class="plane-title">Tensor Info ({{tensor_info_dlg.current_tensor_id}})</span>
+                  <span class="close-button"><i @click="tensor_info_dlg.show=false" class="el-input__icon el-icon-error avoid-pointer-event"></i></span>
+                </div>
+                <el-collapse v-model="tensor_info_dlg.active_collapse">
+                    <el-collapse-item  title="Properties" name="1">
+                        <el-form label-width="100px">
+                            <el-form-item label="Name:"><el-input size="small" readonly v-model="tensor_info_dlg.current_tensor.name">
+                                <i slot="suffix" @click="scroll_to_tensor(tensor_info_dlg.current_tensor)" class="el-input__icon el-icon-view model-io-view"></i>
+                            </el-input></el-form-item>
+                            <el-form-item label="Shape:"><el-input size="small" readonly v-model="tensor_info_dlg.current_tensor.show_name"></el-input></el-form-item>
+                        </el-form>
+                    </el-collapse-item>
+                    <el-collapse-item  title="Producer" name="1">
+                        <el-form label-width="100px">
+                            <el-form-item :key="index" v-for="(producer, index) in tensor_info_dlg.producers" :label="producer.node_optype + ':'">
+                                <el-input size="small" readonly v-model="producer.node_name">
+                                    <i slot="suffix" @click="scroll_to_nodes(producer.node_idd)" class="el-input__icon el-icon-view model-io-view"></i>
+                            </el-input></el-form-item>
+                        </el-form>
+                    </el-collapse-item>
+                    <el-collapse-item  title="Consumers" name="2">
+                        <el-form label-width="100px">
+                            <el-form-item :key="index" v-for="(consumer, index) in tensor_info_dlg.consumers" :label="consumer.node_optype + ':'">
+                                <el-input size="small" readonly v-model="consumer.node_name">
+                                    <i slot="suffix" @click="scroll_to_nodes(consumer.node_idd)" class="el-input__icon el-icon-view model-io-view"></i>
+                            </el-input></el-form-item>
+                        </el-form>
+                    </el-collapse-item>
+                </el-collapse>
+            </el-card>
+
+            <el-card ref="model_info_plane" class="view-plane model-info-plane" :style="{display: (model_info_dlg.show ? 'block' : 'none')}">
+                <div slot="header" class="clearfix">
+                  <span class="plane-title">Model Info</span>
+                  <span class="close-button"><i @click="model_info_dlg.show=false" class="el-input__icon el-icon-error avoid-pointer-event"></i></span>
+                </div>
+                <el-collapse v-model="model_info_dlg.active_collapse">
+                    <el-collapse-item :title="'Inputs (' + model_info_dlg.input.length + ')'" name="1">
+                        <el-form label-width="80px">
+                            <el-form-item :key="index" v-for="(input, index) in model_info_dlg.input" :label="'input' + index + ':'">
+                                <el-input size="small" class="input-with-double-suffix" readonly v-model="input.title">
+                                    <i slot="suffix" @click="scroll_to_nodes(input.node_id)" class="el-input__icon el-icon-view model-io-view"></i>
+                                    <i slot="suffix" @click="input.expend = !input.expend" class="el-input__icon model-io-view" :class="{'el-icon-minus': input.expend, 'el-icon-plus': !input.expend}"></i>
+                                </el-input>
+                                <div v-if="input.expend" class="expend-node-plane">
+                                    <span class="node-expend-title">name: </span><span>{{input.name}}</span><br/>
+                                    <span class="node-expend-title">shape: </span><span>{{input.shape}}</span><br/>
+                                    <span class="node-expend-title">precision: </span><span>{{input.precision}}</span>
+                                </div>
+                            </el-form-item>
+                        </el-form>
+                    </el-collapse-item>
+                    <el-collapse-item :title="'Outputs (' + model_info_dlg.output.length + ')'" name="2">
+                        <el-form label-width="80px">
+                            <el-form-item :key="index" v-for="(output, index) in model_info_dlg.output" :label="'output' + index + ':'">
+                                <el-input size="small" class="input-with-double-suffix" readonly v-model="output.title">
+                                    <i slot="suffix" @click="scroll_to_nodes(output.node_id)" class="el-input__icon el-icon-view model-io-view"></i>
+                                    <i slot="suffix" @click="output.expend = !output.expend" class="el-input__icon model-io-view" :class="{'el-icon-minus': output.expend, 'el-icon-plus': !output.expend}"></i>
+                                </el-input>
+                                <div v-if="output.expend" class="expend-node-plane">
+                                    <span class="node-expend-title">name: </span><span>{{output.name}}</span><br/>
+                                    <span class="node-expend-title">shape: </span><span>{{output.shape}}</span><br/>
+                                    <span class="node-expend-title">precision: </span><span>{{output.precision}}</span>
+                                </div>
+                            </el-form-item>
+                        </el-form>
+                    </el-collapse-item>
+                </el-collapse>
+            </el-card>
+
+            <el-card ref="search_plane" class="view-plane search-view-plane" :style="{display: (search_plane.show ? 'block' : 'none'), 'min-height': Math.min(search_plane.data.length, 5) * 36 + 128 + 'px'}">
+                <div ref="search_plane_header" slot="header" class="clearfix">
+                  <span class="plane-title">Search</span>
+                  <span class="close-button"><i @click="search_plane.show=false" class="el-input__icon el-icon-error avoid-pointer-event"></i></span>
+                </div> 
+                <div class="search-dlg-content">
+                    <el-input placeholder="Search by id, name, type, tactic, shape or precision..." prefix-icon="el-icon-search" clearable ref="search_plane_filter" v-model="search_plane.filter" @keydown.enter.native="do_search_by_filter"></el-input>
+                    <el-table v-if="search_plane.data.length > 0" stripe
+                        highlight-current-row @row-click="search_result_click"
+                        :data="search_plane.data" size="small"
+                        style="width: 100%" border stripe>
+                        <el-table-column
+                            prop="idd"
+                            label="ID" width="80" sortable>
+                        </el-table-column>
+                        <el-table-column
+                            prop="optype"
+                            label="Type" width="120" sortable>
+                        </el-table-column>
+                        <el-table-column
+                            prop="name"
+                            label="Name" min-width="150" sortable show-overflow-tooltip>
+                        </el-table-column>
+                        <el-table-column
+                            prop="metadata"
+                            label="Metadata" min-width="150" show-overflow-tooltip>
+                        </el-table-column>
+                    </el-table>
+                </div>
+            </el-card>
+
+            <el-card ref="select_list_plane" class="view-plane select-list-plane" :style="{display: (select_list_dlg.show ? 'block' : 'none')}">
+                <div ref="select_list_plane_header" slot="header" class="clearfix">
+                  <span class="plane-title">Select List</span>
+                  <span class="close-button"><i @click="select_list_dlg.show=false" class="el-input__icon el-icon-error avoid-pointer-event"></i></span>
+                </div>
+                <div class="select-list-content">
+                    <div class="select-list-toolbar">
+                        <span class="select-list-count">{{select_list_dlg.current_select_nodes.length}} node(s) selected</span>
+                        <el-button v-if="select_list_dlg.current_select_nodes.length > 0" @click="select_list_copy_names" plain type="primary" icon="el-icon-document-copy" size="mini">Copy Names</el-button>
+                        <el-button v-if="select_list_dlg.current_select_nodes.length > 0" @click="select_list_clear_selection" plain size="mini" icon="el-icon-close">Clear</el-button>
+                    </div>
+                    <div v-if="select_list_dlg.current_select_nodes.length == 0" class="select-list-empty">
+                        Click nodes on the graph (or Ctrl/Cmd + drag a box) to select them.
+                    </div>
+                    <div v-else class="select-list-pills">
+                        <el-button @dragstart.native="select_list_drag_start($event, item)" draggable="true" class="select-list-item" @click="select_list_item_click(item, true)" :key="index + '_selected'" size="mini" v-for="(item, index) in select_list_dlg.current_select_nodes.slice(0, select_list_dlg.display_limit)" round>{{item.name}}</el-button>
+                        <el-button v-if="select_list_dlg.current_select_nodes.length > select_list_dlg.display_limit" class="select-list-item" size="mini" round plain type="info" @click="select_list_show_more">+ {{select_list_dlg.current_select_nodes.length - select_list_dlg.display_limit}} more...</el-button>
+                    </div>
+                    <hr class="plane-divider"/>
+                    <div class="kept-nodes-area" @drop="kept_nodes_ondrop" @dragover="kept_nodes_dragover">
+                        <i v-if="select_list_dlg.kept_nodes.length > 0" @click="kept_nodes_clean" class="kept-nodes-clear el-icon-scissors"></i>
+                        <div v-if="select_list_dlg.kept_nodes.length == 0">
+                            <div style="padding: 5px 30px; font-size: 50px;">
+                            <i class="el-icon-plus"></i></div>
+                            Drag here to keep it!
+                        </div>
+                        <el-button class="select-list-item" @click="select_list_item_click(item, true)" :key="index + '_kept'" size="mini" v-for="(item, index) in select_list_dlg.kept_nodes" round>{{item.name}}</el-button>
+                    </div>
+                </div>
+            </el-card>
+            <div id="bird-eye-view" :style="{display: (bird_eye_view.show ? 'block' : 'none')}">
+                <canvas id="bev-canvas" width="660" height="500"></canvas>
+            </div>
+            <el-card ref="profile_view_plane" class="view-plane profile-view-plane" :style="{display: (profile_view_plane.show ? 'block' : 'none')}">
+                <div ref="profile_view_plane_header" slot="header" class="clearfix">
+                  <div style="display: flex;">
+                    <span class="plane-title">Layer Perf</span>
+                    <el-button plain type="primary" size="mini" @click="copy_profile_view_table_data" style="margin-left: 10px; margin-right: 10px" class="avoid-pointer-event">Copy</el-button>
+                    <el-radio-group v-if="with_kernel_match_report" v-model="profile_view_plane.current_profile" size="mini" @change="switch_perf_view_profile">
+                        <el-radio-button label="major" class="avoid-pointer-event">{{profile_name}}</el-radio-button>
+                        <el-radio-button label="compared" class="avoid-pointer-event">{{profile_name_compared}}</el-radio-button>
+                    </el-radio-group>
+                  </div>
+                  <span class="close-button"><i @click="profile_view_plane_to_bottom" class="el-input__icon el-icon-error avoid-pointer-event"></i></span>
+                </div>
+                <div class="profile-view-content">
+                    <el-table :data="profile_view_plane.profiles" ref="profile_view_table" style="width: 100%" size="mini" border highlight-current-row stripe  @row-click="profile_table_row_change" tooltip-effect="light">
+                        <el-table-column prop="idd" label="ID" width="50" sortable></el-table-column>
+                        <el-table-column prop="tactic_name" label="Tactic" width="180" sortable show-overflow-tooltip></el-table-column>
+                        <el-table-column prop="latency" label="Latency" width="90" sortable></el-table-column>
+                        <el-table-column prop="percentage" label="Time %" width="90" sortable></el-table-column>
+                        <el-table-column prop="onnx_layers_string" label="ONNX Layers" width="180" sortable show-overflow-tooltip></el-table-column>
+                        <el-table-column prop="name" label="Name" width="180" sortable show-overflow-tooltip></el-table-column>
+                        <el-table-column prop="layer_type" label="Type" width="90" sortable></el-table-column>
+                    </el-table>
+                </div>
+            </el-card>
+            <el-dialog class="filter-by-keywords-dlg" width="620px" :visible.sync="filter_by_keywords_dlg.show">
+                <div slot="title">
+                    <div class="dlg-title"><i class="el-icon-search"></i>Filter Nodes by Keywords</div>
+                    <div class="dlg-sub">Highlight the graph nodes whose selected fields match the keywords.</div>
+                </div>
+                <el-form label-width="90px">
+                    <el-form-item label="Keywords"><el-input prefix-icon="el-icon-search" clearable @keydown.enter.prevent @keydown.enter.native="filter_by_keywords_dlg_confirm" ref="filter_by_keywords_dlg_keywords" size="small" v-model="filter_by_keywords_dlg.keywords" placeholder="Please enter keywords"></el-input></el-form-item>
+                    <el-form-item label="Fields">
+                        <el-checkbox-group size="small" v-model="filter_by_keywords_dlg.filter_by_what">
+                            <el-checkbox-button label="TRT Name"></el-checkbox-button>
+                            <el-checkbox-button label="OP Type"></el-checkbox-button>
+                            <el-checkbox-button label="OP Name"></el-checkbox-button>
+                            <el-checkbox-button label="Tactic Name"></el-checkbox-button>
+                        </el-checkbox-group>
+                    </el-form-item>
+                    <el-form-item label="Mode">
+                        <el-radio-group size="small" v-model="filter_by_keywords_dlg.filter_mode">
+                            <el-radio-button label="Include"></el-radio-button>
+                            <el-radio-button label="Exclude"></el-radio-button>
+                            <el-radio-button label="Starts With"></el-radio-button>
+                            <el-radio-button label="Ends With"></el-radio-button>
+                            <el-radio-button label="Equal To"></el-radio-button>
+                        </el-radio-group>
+                    </el-form-item>
+                </el-form>
+                <span slot="footer" class="dialog-footer">
+                    <el-button @click="filter_by_keywords_dlg_clean">Clean</el-button>
+                    <el-button @click="filter_by_keywords_dlg.show = false">Cancel</el-button>
+                    <el-button type="primary" @click="filter_by_keywords_dlg_confirm">Confirm</el-button>
+                </span>
+            </el-dialog>
+            <el-card ref="agent_session_detail_plane" class="view-plane agent-session-detail-plane" :style="{display: (agent_session_detail_dlg.show ? 'flex' : 'none')}">
+                <div ref="agent_session_detail_plane_header" slot="header" class="clearfix">
+                  <div style="display: inline-block;">
+                    <span class="plane-title"><i class="el-icon-magic-stick"></i> Perf Agent Session
+                        <el-tag size="small" class="avoid-pointer-event" style="margin-left: 10px" :type="agent_status_tag(agent_session_detail_dlg.task.status)">{{agent_session_detail_dlg.task.status}}</el-tag>
+                    </span>
+                  </div>
+                  <span class="close-button"><i @click="agent_session_detail_dlg.show = false" class="el-input__icon el-icon-error avoid-pointer-event"></i></span>
+                </div>
+                <div class="dlg-sub agent-plane-sub">{{agent_session_detail_dlg.task.task_id}}</div>
+                <div class="agent-detail-scroll">
+                    <div class="agent-detail-columns">
+                    <div class="dlg-section">
+                        <div class="dlg-section-title"><i class="el-icon-time"></i>Session</div>
+                        <div class="agent-detail-row"><span class="agent-detail-label">Started</span><span>{{agent_session_detail_dlg.task.create_time}}</span></div>
+                        <div class="agent-detail-row"><span class="agent-detail-label">Last update</span><span>{{agent_session_detail_dlg.task.update_time}}</span></div>
+                        <div class="agent-detail-row" v-if="agent_session_ui_available(agent_session_detail_dlg.task)"><span class="agent-detail-label">Agent UI</span>
+                            <a class="agent-detail-link" :href="agent_display_url(agent_session_detail_dlg.task.launched_url)" target="_blank">{{agent_display_url(agent_session_detail_dlg.task.launched_url)}}</a></div>
+                    </div>
+                    <div class="dlg-section" v-if="agent_session_detail_dlg.params != null">
+                        <div class="dlg-section-title"><i class="el-icon-setting"></i>Launch Parameters</div>
+                        <div class="agent-detail-row"><span class="agent-detail-label">Board</span><span>{{agent_session_detail_dlg.params.user}}@{{agent_session_detail_dlg.params.host}}:{{agent_session_detail_dlg.params.port}}</span></div>
+                        <div class="agent-detail-row"><span class="agent-detail-label">Workspace</span><span>{{agent_session_detail_dlg.params.agent_installation_folder}}</span></div>
+                        <div class="agent-detail-row"><span class="agent-detail-label">LLM Base URL</span><span>{{agent_session_detail_dlg.params.llm_base_url}}</span></div>
+                        <div class="agent-detail-row"><span class="agent-detail-label">LLM Model</span><span>{{agent_session_detail_dlg.params.llm_model}}</span></div>
+                        <div class="agent-detail-row"><span class="agent-detail-label">Selected Nodes</span>
+                            <a v-if="agent_session_has_nodes(agent_session_detail_dlg.params)" class="agent-detail-link agent-detail-node-link" @click="agent_select_session_nodes(agent_session_detail_dlg.params)" title="Select these nodes in the graph"><i class="el-icon-aim"></i> {{agent_session_node_summary(agent_session_detail_dlg.params)}}</a>
+                            <span v-else>{{agent_session_node_summary(agent_session_detail_dlg.params)}}</span></div>
+                    </div>
+                </div>
+                <div class="agent-detail-columns" v-if="agent_session_detail_dlg.params != null">
+                    <div class="dlg-section">
+                        <div class="dlg-section-title"><i class="el-icon-tickets"></i>Startup Script</div>
+                        <pre v-if="agent_session_detail_dlg.params.startup_script" class="agent-detail-pre agent-detail-pre-scroll">{{agent_session_detail_dlg.params.startup_script}}</pre>
+                        <div v-else class="agent-detail-note">Not recorded for this session (launched before full submission snapshots).</div>
+                    </div>
+                    <div class="dlg-section">
+                        <div class="dlg-section-title"><i class="el-icon-document"></i>Agent Configuration</div>
+                        <pre v-if="agent_session_detail_dlg.params.configuration" class="agent-detail-pre agent-detail-pre-scroll">{{agent_session_detail_dlg.params.configuration}}</pre>
+                        <div v-else class="agent-detail-note">Not recorded for this session (launched before full submission snapshots).</div>
+                    </div>
+                </div>
+                <div class="dlg-section" v-if="agent_session_detail_dlg.params == null && agent_session_config(agent_session_detail_dlg.task) != ''">
+                    <div class="dlg-section-title"><i class="el-icon-document"></i>Submission Snapshot</div>
+                    <pre class="agent-detail-pre">{{agent_session_config(agent_session_detail_dlg.task)}}</pre>
+                </div>
+                <div class="dlg-section">
+                    <div class="dlg-section-title"><i class="el-icon-chat-line-square"></i>History Messages</div>
+                    <div class="agent-history agent-detail-pre-scroll" v-if="agent_session_history(agent_session_detail_dlg.task).length > 0">
+                        <div class="agent-history-row" :class="{'agent-history-row-console': entry.status == 'console'}" v-for="(entry, index) in agent_session_history(agent_session_detail_dlg.task)" :key="index">
+                            <span class="agent-history-time">{{entry.time}}</span>
+                            <span class="agent-history-status" :class="'agent-history-status-' + entry.status">{{entry.status}}</span>
+                            <span class="agent-history-text">{{entry.message}}</span>
+                        </div>
+                    </div>
+                    <div v-else class="agent-detail-note">No messages yet.</div>
+                </div>
+                </div>
+                <div class="plane-footer agent-detail-footer">
+                    <el-button size="small" plain type="danger" icon="el-icon-delete" @click="agent_session_delete(agent_session_detail_dlg.task)">Delete</el-button>
+                    <el-button size="small" plain type="danger" icon="el-icon-close" v-if="agent_session_detail_dlg.task.status != 'completed' && agent_session_detail_dlg.task.status != 'stopped' && agent_session_detail_dlg.task.status != 'error'" @click="agent_perf_optimization_task_close(agent_session_detail_dlg.task)">Stop</el-button>
+                    <span class="agent-detail-footer-spacer"></span>
+                    <el-button size="small" icon="el-icon-link" v-if="agent_session_ui_available(agent_session_detail_dlg.task)" @click="agent_copy_session_url(agent_session_detail_dlg.task)">Copy URL</el-button>
+                    <el-button size="small" type="primary" icon="el-icon-top-right" v-if="agent_session_ui_available(agent_session_detail_dlg.task)" @click="agent_perf_optimization_task_click(agent_session_detail_dlg.task)">Open Agent UI</el-button>
+                </div>
+            </el-card>
+
+
+            <el-card ref="agent_new_session_plane" class="view-plane agent-new-session-plane" :style="{display: (agent_perf_optimization_dlg.show ? 'flex' : 'none')}">
+                <div ref="agent_new_session_plane_header" slot="header" class="clearfix">
+                  <div style="display: inline-block;">
+                    <span class="plane-title"><i class="el-icon-magic-stick"></i> Run AI Performance Optimization for {{agent_perf_optimization_dlg.status}}</span>
+                  </div>
+                  <span class="close-button"><i @click="agent_perf_optimization_dlg.show = false" class="el-input__icon el-icon-error avoid-pointer-event"></i></span>
+                </div>
+                <div class="dlg-sub agent-plane-sub">Prepare the python environment on the run machine once (see the startup script's comments), then submit.</div>
+                <div class="agent-mode-banner" :class="'agent-mode-' + agent_config_mode()">
+                    <template v-if="agent_config_mode() == 'native'">
+                        <div class="agent-mode-line"><span class="agent-mode-chip">mode: native</span>
+                            <span class="agent-mode-recommend">★ Recommended: best stability &amp; performance</span>
+                            <b>The AGENT runs ON the board.</b>&nbsp;PerfView uploads everything over SSH (the configuration's <code>board_config</code>) and launches the script there.</div>
+                    </template>
+                    <template v-else>
+                        <div class="agent-mode-line"><span class="agent-mode-chip agent-mode-chip-remote">mode: remote</span>
+                            <b>The AGENT runs ON THIS X86 SERVER.</b>&nbsp;The script executes here; the agent reaches the board itself via the configuration's <code>remote_device</code>.</div>
+                    </template>
+                    <div class="agent-mode-diagram">
+                        <el-tooltip effect="dark" :content="agent_config_mode() == 'remote' ? 'The agent runs here (mode: remote)' : 'Click to run the agent on this server instead (mode: remote)'" placement="top">
+                            <div class="agent-mode-node agent-mode-node-click" :class="{'agent-mode-node-active': agent_config_mode() == 'remote'}" @click="agent_set_mode('server')">
+                                <div class="agent-mode-node-title"><i class="el-icon-monitor"></i> PerfView</div>
+                                <div class="agent-mode-node-sub">this x86 server</div>
+                                <div v-if="agent_config_mode() == 'remote'" class="agent-mode-node-tag agent-mode-node-tag-remote">agent runs here</div>
+                            </div>
+                        </el-tooltip>
+                        <div class="agent-mode-arrow">
+                            <span class="agent-mode-arrow-label">{{agent_config_mode() == 'remote' ? 'SSH (remote_device)' : 'upload & launch (SSH)'}}</span>
+                            <span class="agent-mode-arrow-line"></span>
+                        </div>
+                        <el-tooltip effect="dark" :content="agent_config_mode() == 'native' ? 'The agent runs here (mode: native)' : 'Click to run the agent on the board instead (mode: native)'" placement="top">
+                            <div class="agent-mode-node agent-mode-node-click" :class="{'agent-mode-node-active': agent_config_mode() == 'native'}" @click="agent_set_mode('board')">
+                                <div class="agent-mode-node-title"><i class="el-icon-cpu"></i> Board</div>
+                                <div class="agent-mode-node-sub">{{agent_config_mode() == 'remote' ? 'trtexec only' : 'trtexec'}}</div>
+                                <div v-if="agent_config_mode() == 'native'" class="agent-mode-node-tag">agent runs here</div>
+                            </div>
+                        </el-tooltip>
+                    </div>
+                </div>
+                <div class="agent-dlg-grid">
+                    <div class="dlg-section agent-config-section">
+                        <div class="dlg-section-title dlg-section-title-with-help">
+                            <span><i class="el-icon-document"></i>Agent Configuration ({{agent_config_mode()}})</span>
+                            <span class="dlg-section-help-group">
+                                <el-tooltip effect="dark" content="Reset to the default native-mode configuration (agent on the board)" placement="top">
+                                    <el-button size="mini" plain icon="el-icon-refresh-left" class="agent-config-reset" @click="agent_reset_configuration('native')">native</el-button>
+                                </el-tooltip>
+                                <el-tooltip effect="dark" content="Reset to the default remote-mode configuration (agent on this server)" placement="top">
+                                    <el-button size="mini" plain icon="el-icon-refresh-left" class="agent-config-reset" @click="agent_reset_configuration('remote')">remote</el-button>
+                                </el-tooltip>
+                                <el-tooltip effect="dark" content="How to write this configuration" placement="top">
+                                    <i class="el-icon-question dlg-section-help" @click="agent_config_reference_click"></i>
+                                </el-tooltip>
+                            </span>
+                        </div>
+                        <div ref="agent_config_monaco" v-show="!agent_perf_optimization_dlg.monaco_failed" class="agent-config-monaco"></div>
+                        <el-input v-show="agent_perf_optimization_dlg.monaco_failed && agent_config_mode() == 'native'" class="agent-perf-optimization-configuration" type="textarea" v-model="agent_perf_optimization_dlg.configuration_native" placeholder="Launch configuration (JSON) - native mode"></el-input>
+                        <el-input v-show="agent_perf_optimization_dlg.monaco_failed && agent_config_mode() == 'remote'" class="agent-perf-optimization-configuration" type="textarea" v-model="agent_perf_optimization_dlg.configuration_remote" placeholder="Launch configuration (JSON) - remote mode"></el-input>
+                    </div>
+                </div>
+                <div class="plane-footer">
+                    <el-button @click="agent_perf_optimization_dlg.show = false">Cancel</el-button>
+                    <el-button type="primary" icon="el-icon-video-play" @click="agent_perf_optimization_dlg_confirm">Submit</el-button>
+                </div>
+            </el-card>
+
+            <el-card ref="compare_view_plane" class="view-plane compare-view-plane" :style="{display: (compare_view_plane.show ? 'block' : 'none')}">
+                <div ref="compare_view_plane_header" slot="header" class="clearfix">
+                  <div style="display: inline-block;">
+                    <span class="plane-title">Compare View</span>
+                    <span>Sort By:</span>
+                    <el-button plain type="primary" size="mini" @click="compare_view_defaultview_click" class="avoid-pointer-event">Sequence</el-button>
+                    <el-button plain type="primary" size="mini" @click="compare_view_maxlatency_click" class="avoid-pointer-event">ProfileA Latency</el-button>
+                    <el-button plain type="primary" size="mini" @click="compare_view_maxissue_click" class="avoid-pointer-event">Worse Diff</el-button>
+                    <el-button plain type="primary" size="mini" @click="compare_view_max_percentage_click" class="avoid-pointer-event">Worse Diff %</el-button>
+                    <el-button plain type="primary" size="mini" @click="compare_view_filter_by_keywords_click" class="avoid-pointer-event">Filter By Keywords</el-button>
+                    <el-button plain type="primary" size="mini" @click="compare_view_copy_content" class="avoid-pointer-event">Copy</el-button>
+                    <el-tooltip class="avoid-pointer-event" :content="compare_view_plane.total_latency_policy_remove_empty_group ? 'Total worse diff latency: Remove group when Profile B is empty.' : 'Total worse diff latency: Keep all groups.'" placement="top">
+                        <el-switch
+                            v-model="compare_view_plane.total_latency_policy_remove_empty_group"
+                            active-color="#13ce66"
+                            inactive-color="#ff4949"
+                            :active-value="true"
+                            @change="compare_view_total_latency_policy_remove_empty_group_change"
+                            :inactive-value="false">
+                        </el-switch>
+                    </el-tooltip>
+                    <div style="display: inline-block; font-size: 12px;"><span>Total Worse Diff Latency: <span style="font-weight: bold;"> {{Math.round(compare_view_plane.total_diff_latency * 100) / 100}} </span> ms</span></div>
+                  </div>
+                  <span class="close-button"><i @click="compare_view_plane_to_bottom" class="el-input__icon el-icon-error avoid-pointer-event"></i></span>
+                </div> 
+                <div class="compare-view-content">
+                    <el-table :data="compare_view_plane.profiles" ref="compare_view_table" size="mini" border highlight-current-row stripe @current-change="compare_table_current_change"  @row-click="compare_table_row_click_change" :span-method="compare_table_rows_span_method" tooltip-effect="light">
+                        <el-table-column :label="profile_name + ' ( total ' + Math.round(compare_view_plane.total_profile_latency * 100) / 100 + 'ms )' ">
+                            <el-table-column :index="0" prop="name" label="TRT Name" width="80" class-name="compare-view-column-major" show-overflow-tooltip></el-table-column>
+                            <el-table-column :index="1" prop="onnx_layers_string" label="OP Type" width="300" class-name="compare-view-column-major" show-overflow-tooltip></el-table-column>
+                            <el-table-column :index="2" prop="tactic_name" label="Tactic Name" width="200" class-name="compare-view-column-major" show-overflow-tooltip></el-table-column>
+                            <el-table-column :index="9998" prop="latency" label="Latency (ms)" width="90" class-name="compare-view-column-major"></el-table-column>
+                            <el-table-column :index="9999" prop="latency_total" label="Total (ms)" width="90" class-name="compare-view-column-major"></el-table-column>
+                        </el-table-column>
+
+                        <el-table-column label="Metrics" align="center">
+                            <el-table-column :index="10000" prop="diff_latency" label="Worse Diff" width="90" class-name="compare-view-column-metrics"></el-table-column>
+                            <el-table-column :index="10001" prop="latency_percentage" label="Worse Diff %" width="100" class-name="compare-view-column-metrics"></el-table-column>
+                        </el-table-column>
+
+                        <el-table-column :label="profile_name_compared + ' ( total ' + Math.round(compare_view_plane.total_compared_latency * 100) / 100 + 'ms )' ">
+                            <el-table-column :index="10002" prop="compared_latency_total" label="Total (ms)" width="90" class-name="compare-view-column-compared"></el-table-column>
+                            <el-table-column :index="10003" prop="compared_latency" label="Latency (ms)" width="90" class-name="compare-view-column-compared"></el-table-column>
+                            <el-table-column :index="20000" prop="compared_tactic_name" label="Tactic Name" width="200" class-name="compare-view-column-compared" show-overflow-tooltip></el-table-column>
+                            <el-table-column :index="20001" prop="compared_onnx_layers_string" label="OP Type" width="300" class-name="compare-view-column-compared" show-overflow-tooltip></el-table-column>
+                            <el-table-column :index="20002" prop="compared_name" label="TRT Name" width="80" class-name="compare-view-column-compared" show-overflow-tooltip></el-table-column>
+                        </el-table-column>
+                    </el-table>
+                </div>
+            </el-card>
+            <el-dialog width="640px" :visible.sync="new_issue_dlg.show">
+                <div slot="title">
+                    <div class="dlg-title"><i class="el-icon-chat-line-square"></i>{{new_issue_dlg.mode == 'new' ? 'New Comment / Proposal' : (new_issue_dlg.mode == 'edit' ? 'Edit Comment / Proposal' : 'Review Comment / Proposal')}}</div>
+                    <div class="dlg-sub">Comments attach to the selected nodes and are shared with everyone viewing this view.</div>
+                </div>
+                <el-form label-width="100px">
+                    <div class="issue-head-row">
+                        <el-form-item class="issue-title-item" label="Title"><el-input @keydown.enter.prevent :readonly="new_issue_dlg.mode == 'readonly'" ref="new_issue_dlg_keywords" size="small" v-model="new_issue_dlg.keywords" placeholder="Please enter the title."></el-input></el-form-item>
+                        <el-form-item class="issue-impact-item" label="E2E Impact (ms)" label-width="130px"><el-input @keydown.enter.prevent :readonly="new_issue_dlg.mode == 'readonly'" ref="new_issue_dlg_e2e_impact" size="small" v-model="new_issue_dlg.perf_impact" placeholder="Latency impact" type="number"></el-input></el-form-item>
+                    </div>
+                    <el-form-item label="Description"><el-input :readonly="new_issue_dlg.mode == 'readonly'" type="textarea" :rows="8" size="small" v-model="new_issue_dlg.description" placeholder="What did you find, and what do you propose?"></el-input></el-form-item>
+                    <el-form-item v-if="new_issue_dlg.associate_nodes.length > 0" :label="'Nodes (' + new_issue_dlg.associate_nodes.length + ')'">
+                        <div class="new-issue-dlg-associate-nodes">
+                            <el-tag size="small" style="margin: 3px" v-for="(node, index) in new_issue_dlg.associate_nodes" :closable="new_issue_dlg.mode == 'edit' || new_issue_dlg.mode == 'new'" @close="new_issue_dlg_remove_associate_node(node)">
+                                {{node.raw.idd}}-{{node.raw.optype}}
+                            </el-tag>
+                        </div>
+                    </el-form-item>
+                </el-form>
+                <span slot="footer" class="dialog-footer" v-if="new_issue_dlg.mode == 'edit' || new_issue_dlg.mode == 'new'">
+                    <el-button @click="new_issue_dlg.show = false">Cancel</el-button>
+                    <el-button type="primary" @click="new_issue_dlg_confirm">Confirm</el-button>
+                </span>
+                <span slot="footer" class="dialog-footer" v-if="new_issue_dlg.mode == 'readonly'">
+                    <el-button @click="new_issue_dlg_copy_url_click">Copy URL</el-button>
+                </span>
+            </el-dialog>
+            <el-card ref="agent_sessions_plane" class="view-plane agent-sessions-plane" :style="{display: (agent_sessions_plane.show ? 'flex' : 'none')}">
+                <div ref="agent_sessions_plane_header" slot="header" class="clearfix">
+                  <div style="display: inline-block;">
+                    <span class="plane-title">Perf Agent Sessions</span>
+                    <el-button plain type="primary" size="mini" icon="el-icon-plus" @click="agent_open_new_session" class="avoid-pointer-event">New Session</el-button>
+                    <el-button plain size="mini" icon="el-icon-refresh" @click="refresh_agent_perf_optimization_tasks" class="avoid-pointer-event">Refresh</el-button>
+                    <el-button plain size="mini" icon="el-icon-connection" @click="llm_open_settings(null)" class="avoid-pointer-event">LLM Settings</el-button>
+                  </div>
+                  <span class="close-button"><i @click="agent_sessions_plane.show = false" class="el-input__icon el-icon-error avoid-pointer-event"></i></span>
+                </div>
+                <div class="agent-sessions-content">
+                    <el-table :data="agent_sessions_plane.tasks" size="mini" border stripe :height="agent_sessions_plane.table_height" style="width: 100%">
+                        <el-table-column prop="create_time" label="Started" width="150" show-overflow-tooltip></el-table-column>
+                        <el-table-column label="Status" width="110">
+                            <template slot-scope="scope">
+                                <el-tag size="mini" :type="agent_status_tag(scope.row.status)">{{scope.row.status}}</el-tag>
+                            </template>
+                        </el-table-column>
+                        <el-table-column prop="status_message" label="Message" min-width="240" show-overflow-tooltip></el-table-column>
+                        <el-table-column label="" width="92" align="center">
+                            <template slot-scope="scope">
+                                <el-button size="mini" circle type="primary" icon="el-icon-top-right" :disabled="!agent_session_ui_available(scope.row)" :title="agent_session_ui_available(scope.row) ? 'Open the agent web UI' : 'The agent web UI is not running'" @click="agent_perf_optimization_task_click(scope.row)"></el-button>
+                                <el-button size="mini" circle plain icon="el-icon-more" title="Session details" @click="agent_session_show_detail(scope.row)"></el-button>
+                            </template>
+                        </el-table-column>
+                    </el-table>
+                    <div class="agent-sessions-empty" v-if="agent_sessions_plane.tasks.length == 0">
+                        No sessions yet — click New Session to launch the perf agent on a board.
+                    </div>
+                </div>
+            </el-card>
+            <el-card ref="issuelist_view_plane" class="view-plane issuelist-view-plane" :style="{display: (issuelist_view_plane.show ? 'block' : 'none')}">
+                <div ref="issuelist_view_plane_header" slot="header" class="clearfix">
+                  <div style="display: inline-block;">
+                    <span class="plane-title">Comments</span>
+                    <el-button size="mini" icon="el-icon-top" @click="issuelist_move_up" class="avoid-pointer-event"></el-button>
+                    <el-button size="mini" icon="el-icon-bottom" @click="issuelist_move_down" class="avoid-pointer-event"></el-button>
+                    <el-button plain type="primary" size="mini" icon="el-icon-plus" @click="new_issue_click" class="avoid-pointer-event">New</el-button>
+                    <el-button plain type="primary" size="mini" icon="el-icon-edit" @click="issuelist_edit_click" class="avoid-pointer-event">Edit</el-button>
+                    <el-button plain type="primary" size="mini" icon="el-icon-refresh" @click="issuelist_refresh_issuelist_click" class="avoid-pointer-event">Refresh</el-button>
+                    <el-button plain type="danger" size="mini" icon="el-icon-delete" @click="issuelist_delete_click" class="avoid-pointer-event">Delete</el-button>
+                  </div>
+                  <span class="close-button"><i @click="issuelist_view_plane.show = false" class="el-input__icon el-icon-error avoid-pointer-event"></i></span>
+                </div> 
+                <div class="issuelist-view-content">
+                    <el-table ref="issuelist_view_table" v-loading="issuelist_view_plane.loading" :data="issuelist_view_plane.issues" style="width: 100%" size="mini" border highlight-current-row stripe @row-click="issuelist_issues_table_click" @row-dblclick="issuelist_issues_table_dbclick">
+                        <el-table-column prop="issue_id" label="ID" width="50"></el-table-column>
+                        <el-table-column prop="keywords" label="Title" width="150"></el-table-column>
+                        <el-table-column prop="num_associate_nodes" label="Nodes" width="60"></el-table-column>
+                        <el-table-column prop="update_time" label="Date" :width="show_perf_impact ? 180 : 0"></el-table-column>
+                        <el-table-column v-if="show_perf_impact" prop="perf_impact" label="Perf Impact" width="110"></el-table-column>
+                        <el-table-column v-if="show_perf_impact" prop="profile_a_e2e_est" label="Profile A E2E Est"></el-table-column>
+                    </el-table>
+                </div>
+            </el-card>
+            <el-card ref="health_check_plane" class="view-plane health-check-plane" :style="{display: (health_check_dlg.show ? 'block' : 'none')}">
+                <div slot="header" class="clearfix">
+                  <span class="plane-title">Health Check</span>
+                  <span class="close-button"><i @click="health_check_dlg.show=false" class="el-input__icon el-icon-error avoid-pointer-event"></i></span>
+                </div>
+                <div class="health-check-content">
+                    <el-table :data="health_check_dlg.issues" size="mini" style="width: 100%" highlight-current-row border stripe @row-click="health_check_issue_click" v-loading="health_check_dlg.loading">
+                        <el-table-column prop="type" label="Type" width="230" sortable></el-table-column>
+                        <el-table-column prop="severity" label="Level" width="80"></el-table-column>
+                        <el-table-column prop="message" label="Message"></el-table-column>
+                    </el-table>
+                </div>
+            </el-card>
+            <el-card ref="tree_view_plane" class="view-plane tree-view-plane" :style="{display: (tree_view_dlg.show ? 'block' : 'none')}">
+                <div slot="header" class="clearfix">
+                  <span class="plane-title">Model Structure Tree</span>
+                  <span class="close-button"><i @click="tree_view_dlg.show=false" class="el-input__icon el-icon-error avoid-pointer-event"></i></span>
+                </div>
+                <div class="tree-view-content">
+                    <el-tree :data="tree_view_dlg.tree" size="mini" style="width: 100%" node-key="id" :expand-on-click-node="true" v-loading="tree_view_dlg.loading" @node-click="tree_view_node_click"></el-tree>
+                </div>
+            </el-card>
+            <el-card ref="viewinfo_view_plane" class="view-plane viewinfo-view-plane" :style="{display: (viewinfo_view_plane.show ? 'block' : 'none')}">
+                <div ref="viewinfo_view_plane_header" slot="header" class="clearfix">
+                  <div style="display: inline-block;">
+                    <span class="plane-title">Model Summary</span>
+                  </div>
+                  <span class="close-button"><i @click="viewinfo_view_plane.show = false" class="el-input__icon el-icon-error avoid-pointer-event"></i></span>
+                </div> 
+                <div class="viewinfo-view-content">
+                    <el-collapse v-model="viewinfo_view_plane.active_collapse">
+                        <el-collapse-item title="Basic Info" name="basic">
+                            <el-descriptions class="margin-top" :column="4">
+                                <el-descriptions-item label="Model Name" :span="2">{{viewinfo_view_plane.basic_info.model_name}}</el-descriptions-item>
+                                <el-descriptions-item label="File Size">{{Math.round(viewinfo_view_plane.basic_info.size_bytes / 1024 / 1024 * 100) / 100}} MB</el-descriptions-item>
+                                <el-descriptions-item label="File ID">{{viewinfo_view_plane.basic_info.file_id}}</el-descriptions-item>
+                                <el-descriptions-item label="Virtual Folder" :span="2">{{viewinfo_view_plane.basic_info.virtual_folder}}</el-descriptions-item>
+                                <el-descriptions-item label="View Tools" :span="2">
+                                    <el-button @click="show_model_info_dlg(false, true)" size="mini">Show Model Inputs and Outputs</el-button>
+                                </el-descriptions-item>
+                                <el-descriptions-item label="Description" :span="4">{{viewinfo_view_plane.basic_info.description}}</el-descriptions-item>
+                            </el-descriptions>
+                        </el-collapse-item>
+                        <el-collapse-item title="Efficient Tools" name="tools">
+                            <div style="padding: 10px 10px 5px">
+                                <el-button class="viewinfo-files-button" @click="viewinfo_copy_proposed_io_formats" size="mini">Copy Proposed IO Formats</el-button>
+                                <el-button class="viewinfo-files-button" @click="viewinfo_copy_proposed_force_to_fp16_io_formats" size="mini">Copy Proposed(force to fp16) IO Formats</el-button>
+                                <el-button class="viewinfo-files-button" @click="viewinfo_copy_input_output_definitions" size="mini">Copy IO Definitions</el-button>
+                                <div v-if="with_profile_data" style="display: inline-block; margin-left: 10px;">
+                                    <el-button class="viewinfo-files-button" @click="viewinfo_show_related_trex_view" size="mini">Show TREX View</el-button>
+                                </div>
+                                <div v-if="have_logfile" style="display: inline-block; margin-left: 10px;">
+                                    <el-button class="viewinfo-files-button" @click="viewinfo_copy_trtexec_commandline" size="mini">Copy trtexec cmd</el-button>
+                                </div>
+                                <el-button class="viewinfo-files-button" style="display: inline-block; margin-left: 10px;" @click="function_button_click('open-health-check-view')" size="mini">Health Checking</el-button>
+                                <el-button class="viewinfo-files-button" style="display: inline-block; margin-left: 10px;" @click="function_button_click('open-tree-view')" size="mini">Tree</el-button>
+                                <el-button v-if="with_profile_data" class="viewinfo-files-button" style="display: inline-block; margin-left: 10px;" @click="function_button_click('extract-subgraphs-basedon-layerinfo')" size="mini">Extract Subgraphs</el-button>
+                            </div>
+                        </el-collapse-item>
+                        <el-collapse-item title="Files" name="files">
+                            <div style="padding: 10px 10px 5px; word-break: break-all;">
+                                <el-button class="viewinfo-files-button" :style="{'width': viewinfo_view_plane.upload_progress_show ? '200px' : ''}" style="margin-right: 5px" @click="viewinfo_files_upload_click" size="mini" type="default">
+                                    <span>upload</span><br/>
+                                    <el-progress v-if="viewinfo_view_plane.upload_progress_show" :percentage="viewinfo_view_plane.upload_progress"></el-progress>
+                                </el-button>
+                                <a class="viewinfo-files-button" :href="'/api/files/' + file.file_id + '/download'" target="_blank" style="margin-right: 10px;" v-for="(file, index) in viewinfo_view_plane.files" :key="index + 'viewinfo_file'" :class="'download-link-' + file.style">{{file.name}}</a>
+                            </div>
+                        </el-collapse-item>
+                        <el-collapse-item :title="'Layers Summary ( sum of all layers: ' + viewinfo_view_plane.latency_total + 'ms, ' + viewinfo_view_plane.total_nodes + ' nodes' + (viewinfo_view_plane.plugin_summary != '' ? ', plugin: ' + viewinfo_view_plane.plugin_summary : '') + ' )'" name="layers_summary">
+                            <el-table :data="viewinfo_view_plane.layers_summary" style="width: 100%" height="200" size="mini" border highlight-current-row stripe>
+                                <el-table-column prop="layer_type" label="OP" width="250" sortable></el-table-column>
+                                <el-table-column prop="layer_count" label="Count" width="150" sortable></el-table-column>
+                                <el-table-column prop="total_latency" label="A Total Latency (ms)" width="150" sortable></el-table-column>
+                                <el-table-column prop="compared_total_latency" label="B Total Latency (ms)" width="150" sortable></el-table-column>
+                                <el-table-column prop="total_latency_percent" label="A Latency percent (%)" width="150" sortable></el-table-column>
+                                <el-table-column prop="compared_total_latency_percent" label="B Latency percent (%)" width="150" sortable></el-table-column>
+                                <el-table-column prop="total_kernels" label="A Total Kernels" width="120" sortable></el-table-column>
+                                <el-table-column prop="compared_total_kernels" label="B Total Kernels" width="120" sortable></el-table-column>
+                            </el-table>
+                        </el-collapse-item>
+                        <el-collapse-item v-if="viewinfo_view_plane.performance_summary != null || viewinfo_view_plane.performance_summary_compared != null" title="Performance Summary" name="performance_summary">
+                            <div style="padding: 10px 10px 5px">
+                                <div v-if="viewinfo_view_plane.performance_summary != null">
+                                    <span>{{profile_name}}</span>
+                                    <el-input type="textarea" rows="8" v-model="viewinfo_view_plane.performance_summary" style="font-size: 12px;"></el-input>
+                                </div>
+                                <div v-if="viewinfo_view_plane.performance_summary_compared != null">
+                                    <span>{{profile_name_compared}}</span>
+                                    <el-input type="textarea" rows="8" v-model="viewinfo_view_plane.performance_summary_compared" style="font-size: 12px;"></el-input>
+                                </div>
+                            </div>
+                        </el-collapse-item>
+                        <el-collapse-item title="Keyboard Shortcuts" name="helps">
+                            <el-descriptions class="margin-top" :column="2">
+                                <el-descriptions-item label="Ctrl/Cmd + Click">Add a node to the current selection.</el-descriptions-item>
+                                <el-descriptions-item label="Right Click">Open the "Add to current session" menu to attach the selection to the Chat Agent (selects the node first when nothing is selected).</el-descriptions-item>
+                                <el-descriptions-item label="Ctrl/Cmd + Drag">Box-select: nodes inside the released box are selected; sweeping the box over selected nodes deselects them.</el-descriptions-item>
+                                <el-descriptions-item label="C">Clear the current selected nodes. In the subgraph preview, clear the focused nodes and edges.</el-descriptions-item>
+                                <el-descriptions-item label="Escape">Close or dock the currently open dialog or panel according to the built-in priority order.</el-descriptions-item>
+                                <el-descriptions-item label="F">Autocomplete closes (GF Algo) the subgraph wrapped by selected nodes.</el-descriptions-item>
+                                <el-descriptions-item label="G">Expand the current selection by connecting it back to model inputs.</el-descriptions-item>
+                                <el-descriptions-item label="Y">Copy the selected node names to the clipboard.</el-descriptions-item>
+                                <el-descriptions-item label="U">Open the selected nodes in the Subgraph Preview.</el-descriptions-item>
+                                <el-descriptions-item label="Ctrl/Cmd + F">Open the Search view.</el-descriptions-item>
+                                <el-descriptions-item label="Ctrl/Cmd + E">Toggle the Bird Eye View.</el-descriptions-item>
+                                <el-descriptions-item label="Ctrl/Cmd + G">Toggle the Selection List.</el-descriptions-item>
+                                <el-descriptions-item label="Ctrl/Cmd + U">Open the Profile view when profile data is available.</el-descriptions-item>
+                                <el-descriptions-item label="Ctrl/Cmd + I">Open the Compare view when kernel match data is available.</el-descriptions-item>
+                                <el-descriptions-item label="Ctrl/Cmd + Q">Dock the Compare view to the bottom of the screen.</el-descriptions-item>
+                            </el-descriptions>
+                        </el-collapse-item>
+                      </el-collapse>
+                </div>
+            </el-card>
+            <el-dialog :visible.sync="subgraph_preview_dlg.input_name_dialog_show" width="420px">
+                <div slot="title">
+                    <div class="dlg-title"><i class="el-icon-document-copy"></i>Clone Profile</div>
+                    <div class="dlg-sub">Save the current code tab under a new name.</div>
+                </div>
+                <el-input ref="subgraph_preview_dlg_input_name" prefix-icon="el-icon-edit" @keydown.enter.native="subgraph_preview_dlg_input_name_confirm" v-model="subgraph_preview_dlg.input_name" placeholder="Input a name"></el-input>
+                <span slot="footer" class="dialog-footer">
+                    <el-button @click="subgraph_preview_dlg.input_name_dialog_show = false">Cancel</el-button>
+                    <el-button type="primary" @click="subgraph_preview_dlg_input_name_confirm">Confirm</el-button>
+                </span>
+            </el-dialog>
+            <el-dialog class="clone-views-from-dlg" title="Fork views" :visible.sync="clone_views_from_dlg.show" width="50%" :close-on-click-modal="true">
+                <el-form>
+                    <el-form-item label="Source View:">
+                        <el-input v-model="clone_views_from_dlg.source_view" ref="clone_views_from_dlg_source_view" placeholder="Please enter the source view id or URL."></el-input>
+                    </el-form-item>
+                    <el-form-item label="Comparison View:">
+                        <el-input v-model="clone_views_from_dlg.comparison_view" placeholder="Please enter the comparison view id or URL."></el-input>
+                    </el-form-item>
+                </el-form>
+                <div style=" margin-top: 10px; text-align: right;">
+                    <el-button type="default" @click="cancel_clone_views_from">Cancel</el-button>
+                    <el-button type="primary" @click="confirm_clone_views_from">Confirm</el-button>
+                </div>
+            </el-dialog>
+            <el-dialog class="extract-subgraph-dlg" width="620px" :visible.sync="extract_subgraph_dlg.show" :close-on-click-modal="true">
+                <div slot="title">
+                    <div class="dlg-title"><i class="el-icon-download"></i>Extract Subgraph</div>
+                    <div class="dlg-sub">Download the extracted subgraph, or copy a link / wget command to fetch it elsewhere.</div>
+                </div>
+                <el-input class="mono-box" type="textarea" :rows="3" v-model="extract_subgraph_dlg.wget_cmd" readonly></el-input>
+                <div class="dlg-footer">
+                    <el-button size="small" icon="el-icon-document-copy" @click="copy_selected_subgraph_wget_cmd">Copy wget CMD</el-button>
+                    <el-button size="small" icon="el-icon-link" @click="copy_selected_subgraph_url">Copy URL</el-button>
+                    <el-button size="small" type="primary" icon="el-icon-download" @click="download_selected_subgraph">Download</el-button>
+                </div>
+            </el-dialog>
+            <el-dialog class="subgraph-profiling-script-dlg" :visible.sync="subgraph_preview_dlg.profiling_script.show" :fullscreen="true">
+                <div slot="title">
+                    <div class="dlg-title"><i class="el-icon-cpu"></i>Profiling Script</div>
+                    <div class="dlg-sub">Bash script executed on the board for each profiling run; scripts are saved per platform.</div>
+                </div>
+                <div style="text-align: left; padding: 10px 0; display: flex;">
+                    <el-button size="small" @click="subgraph_preview_dlg.profiling_script.show = false">Cancel</el-button>
+                    <el-button size="small" type="success" @click="subgraph_preview_dlg_input_profiling_script_confirm">Run</el-button>
+                    
+                    <div style="display: flex; margin-left: 30px" class="subgraph-profiling-script-dlg-script-tab-buttons">
+                        <div style="border-left: 1px solid #dcdfe6; padding: 0 10px; margin: 5px 0;"></div>
+                        <el-tag class="subgraph-profiling-script-dlg-profiling-script-platform" effect="dark" :type="platform.name == subgraph_preview_dlg.profiling_script.current_platform.name ? 'success' : 'info'" :key="platform.name" v-for="platform in subgraph_preview_dlg.profiling_script.platforms" :closable="platform.can_close" :disable-transitions="false" @close="subgraph_preview_dlg_profiling_script_delete_platform(platform)" @click="subgraph_preview_dlg_profiling_script_select_platform(platform)">{{platform.name}}</el-tag>
+                        <el-input class="subgraph-profiling-script-dlg-profiling-script-new-platform" v-if="subgraph_preview_dlg.profiling_script.platform_input_name_visiable" v-model="subgraph_preview_dlg.profiling_script.platform_input_name" ref="subgraph_preview_dlg_profiling_script_platform_input" size="small" @keyup.enter.native="subgraph_preview_dlg_profiling_script_new_platform_confirm" @blur="subgraph_preview_dlg_profiling_script_new_platform_confirm" ></el-input>
+                        <el-button v-else size="small" icon="el-icon-plus" @click="subgraph_preview_dlg_profiling_script_new_platform">New Script</el-button>
+                        <el-button size="small" :icon="subgraph_preview_dlg.profiling_script.platforms_edit_mode ? 'el-icon-close' : 'el-icon-edit'" @click="subgraph_preview_dlg_profiling_script_edit_mode">{{subgraph_preview_dlg.profiling_script.platforms_edit_mode ? 'Exit Edit' : 'Edit Mode'}}</el-button>
+                    </div>
+                </div>
+                <el-input type="textarea" v-model="subgraph_preview_dlg.profiling_script.current_platform.code" rows="15" ref="subgraph_preview_dlg_input_profiling_script" @change.native="subgraph_preview_dlg_profiling_script_code_handle_change" placeholder="Input your profiling script code (bash)."></el-input>
+            </el-dialog>
+            <el-dialog class="subgraph-attached-files-dlg" width="720px" :visible.sync="subgraph_preview_dlg.attached_files.show">
+                <div slot="title">
+                    <div class="dlg-title"><i class="el-icon-paperclip"></i>Attached Files</div>
+                    <div class="dlg-sub">Files uploaded alongside this subgraph's profiling runs.</div>
+                </div>
+                <div class="attached-toolbar">
+                    <el-button size="mini" plain type="primary" icon="el-icon-upload2" @click="subgraph_preview_attached_file_upload">Upload</el-button>
+                    <el-progress v-if="subgraph_preview_dlg.attached_files.progress_show" :percentage="subgraph_preview_dlg.attached_files.progress"></el-progress>
+                </div>
+                <el-table :data="subgraph_preview_dlg.current_code_tab.attached_files" border stripe size="mini" height="320" style="width: 100%">
+                    <el-table-column prop="name" label="Name" min-width="260" show-overflow-tooltip></el-table-column>
+                    <el-table-column prop="size" label="Size" width="110" align="right"></el-table-column>
+                    <el-table-column prop="create_time" label="Uploaded" width="180" show-overflow-tooltip></el-table-column>
+                    <el-table-column label="" width="70" align="center">
+                        <template slot-scope="scope">
+                            <el-button size="mini" plain type="danger" icon="el-icon-delete" title="Remove this file" @click="subgraph_preview_attached_file_remove(scope.row)"></el-button>
+                        </template>
+                    </el-table-column>
+                </el-table>
+            </el-dialog>
+
+            <el-dialog class="dsl-ref-dlg" :visible.sync="dsl_reference_dlg.show" width="70%" top="4vh" append-to-body>
+                <div slot="title">
+                    <div class="dlg-title"><i :class="dsl_reference_dlg.icon"></i>{{dsl_reference_dlg.title}}</div>
+                    <div class="dlg-sub">{{dsl_reference_dlg.sub}}</div>
+                </div>
+                <div v-if="dsl_reference_dlg.loading" class="dsl-ref-loading">Loading the reference...</div>
+                <div v-else class="dsl-ref-layout">
+                    <div class="dsl-ref-toc">
+                        <div v-for="entry in dsl_reference_dlg.toc" :key="entry.id"
+                             class="dsl-ref-toc-item"
+                             :class="{'dsl-ref-toc-item--sub': entry.level === 3, 'dsl-ref-toc-item--active': dsl_reference_dlg.active === entry.id}"
+                             @click="dsl_reference_nav(entry.id)">{{entry.text}}</div>
+                    </div>
+                    <div id="dsl-ref-content" class="dsl-ref-content" v-html="dsl_reference_dlg.html"></div>
+                </div>
+            </el-dialog>
+            <el-dialog class="subgraph-preview-dlg" title="Subgraph Preview" :visible.sync="subgraph_preview_dlg.show" :close-on-click-modal="false" :fullscreen="true" :close-on-press-escape="false">
+                <el-row class="resize-bar-scope">
+                    <el-col class="horizontal-resize-left-plane" :style="{'width': horizontal_resize_bar.left_width}">
+                        <div class="subgraph-function-buttons">
+                            <el-tooltip effect="dark" content="Exit the editor" placement="bottom">
+                                <el-button size="mini" plain type="danger" icon="el-icon-close" @click="subgraph_preview_dlg.show=false"></el-button>
+                            </el-tooltip>
+                            <el-tooltip effect="dark" content="Run profiling on this tab" placement="bottom">
+                                <el-button size="mini" type="success" icon="el-icon-video-play" @click="subgraph_preview_current_profiling"></el-button>
+                            </el-tooltip>
+                            <el-tooltip effect="dark" content="Clone this tab under a new name" placement="bottom">
+                                <el-button size="mini" plain type="primary" icon="el-icon-document-copy" @click="subgraph_preview_current_save"></el-button>
+                            </el-tooltip>
+                            <el-tooltip effect="dark" content="Attached files of this tab" placement="bottom">
+                                <el-button size="mini" plain type="primary" icon="el-icon-paperclip" @click="subgraph_preview_attached_file_list"></el-button>
+                            </el-tooltip>
+                            <el-tooltip effect="dark" content="DSL syntax reference" placement="bottom">
+                                <el-button size="mini" plain icon="el-icon-notebook-2" @click="dsl_reference_click"></el-button>
+                            </el-tooltip>
+                            <span class="subgraph-toolbar-spacer"></span>
+                            <el-checkbox v-model="subgraph_preview_dlg.load_onnx" @change="subgraph_preview_compile_current_code(null)">Load ONNX</el-checkbox>
+                            <el-checkbox v-model="subgraph_preview_dlg.auto_compile" @change="subgraph_preview_compile_auto_compile_change">Auto Compile</el-checkbox>
+                        </div>
+                        <el-tabs ref="subgraph_code_tabs" class="subgraph-code-tabs" type="card"
+                                 :value="subgraph_preview_dlg.current_code_tab.name"
+                                 @tab-click="subgraph_code_tab_bar_click"
+                                 @tab-remove="subgraph_preview_dlg_code_tab_close">
+                            <el-tab-pane v-for="tab in subgraph_preview_dlg.code_tabs" :key="tab.name"
+                                         :name="tab.name" :label="tab.name" :closable="tab.name != 'current'"></el-tab-pane>
+                        </el-tabs>
+                        <div id="monaco-editor-container"></div>
+                        <div class="subgraph-output-label">Console Output</div>
+                        <div ref="subgraph_preview_dlg_running_output" class="subgraph-running-output">
+                        </div>
+                    </el-col>
+                    <el-col class="horizontal-resize-bar" @pointerdown.native="horizontal_resize_bar_mouse_down(0, $event)"></el-col>
+                    <el-col class="horizontal-resize-middle-plane" :style="{'width': horizontal_resize_bar.middle_width}">
+                        <el-tabs ref="subgraph_preview_dlg_profiling_tabs" class="subgraph-profiling-tabs" v-model="subgraph_preview_dlg.current_profiling_tab">
+                            <el-tab-pane label="ONNX View" name="ONNX View" :closable="false">
+                                <div class="subgraph-view" ref="subgraph_preview_div" tabindex="-1"
+                                    @pointerdown="subgraph_box_select_down($event)"
+                                    @pointermove="subgraph_box_select_move($event)"
+                                    @pointerup="subgraph_box_select_up($event)"
+                                    @wheel="subgraph_preview_wheel($event)"
+                                    @keydown="subgraph_view_keydown($event)">
+                                    <svg ref="subgraph_preview_dlg_container" class="subgraph-container">
+                                    </svg>
+                                    <div ref="subgraph_select_bbox" class="subgraph-select-bbox"></div>
+                                    <i class="subgraph-profiling-files-download el-icon-download" @click="subgraph_preview_download_current_profiling_file"></i>
+                                    <el-tooltip effect="dark" :content="subgraph_preview_dlg.minimap_show ? 'Hide the minimap' : 'Show the minimap'" placement="left">
+                                        <i class="subgraph-minimap-toggle el-icon-discover" :class="{'subgraph-minimap-toggle--on': subgraph_preview_dlg.minimap_show}" @click="subgraph_minimap_toggle"></i>
+                                    </el-tooltip>
+                                    <div class="subgraph-minimap" v-show="subgraph_preview_dlg.minimap_show">
+                                        <canvas ref="subgraph_minimap_canvas"></canvas>
+                                    </div>
+                                </div>
+                            </el-tab-pane>
+                            <el-tab-pane v-for="tab in subgraph_preview_dlg.current_code_tab.profiling_list" :key="tab.name" :label="tab.name" :name="tab.name">
+                                <i class="subgraph-profiling-files-download el-icon-download" @click="subgraph_preview_download_current_profiling_file"></i>
+                                <div class="profiling-content-view" :name="tab.name">
+                                </div>
+                            </el-tab-pane>
+                        </el-tabs>
+                    </el-col>
+                  </el-row>
+
+                  <div class="subgraph-pipline-running-status" v-if="subgraph_preview_dlg.pipeline_running_status.show">
+                    <div class="subgraph-pipline-running-status-content">
+                        <div style="width: 100%; height: 100%; display: inline-block">
+                            <el-card class="subgraph-pipline-running-status-content-card">
+                                <div slot="header" class="pipeline-status-header">
+                                    <el-button type="danger" size="small" icon="el-icon-close" v-if="subgraph_preview_dlg.pipeline_running_status.terminate_show" @click="subgraph_preview_terminate_pipeline">Terminate</el-button>
+                                    <el-button type="danger" :disabled="true" size="small" icon="el-icon-close" v-if="subgraph_preview_dlg.pipeline_running_status.disabled_terminate_show">Terminate</el-button>
+                                    <el-button type="success" size="small" icon="el-icon-check" v-if="subgraph_preview_dlg.pipeline_running_status.success_show" @click="subgraph_preview_close_dialog">Close</el-button>
+                                    <span ref="subgraph_pipline_running_status_bar_text" class="pipeline-status-text">Pipeline is running...</span>
+                                    <span ref="subgraph_pipline_running_status_bar_timer" class="pipeline-status-timer"></span>
+                                </div>
+                                <div ref="subgraph_pipline_running_status_console_log_container" class="pipeline-console">
+                                    <pre ref="subgraph_pipline_running_status_console_log">Waiting for the pipeline to run.<br/></pre>
+                                </div>
+                            </el-card>
+                        </div>
+                    </div>
+                  </div>
+            </el-dialog>
+            <div class="navigation-btns">
+                <div tabindex="-1" class="navigation-btns-container">
+                    <el-tooltip effect="dark" content="Model Summary" placement="bottom">
+                        <i :tabindex="-1" class="el-input__icon icon-information navigation-btn" @click="function_button_click('open-viewinfo-view')"></i>
+                    </el-tooltip>
+                    
+                    <el-tooltip v-if="with_kernel_match_report" effect="dark" content="Perf Comparison" placement="bottom">
+                        <i :tabindex="-1" class="el-input__icon icon-compare navigation-btn" @click="function_button_click('open-compare-view')"></i>
+                    </el-tooltip>
+
+
+                    <el-tooltip v-if="with_profile_data" effect="dark" content="Layer Perf" placement="bottom">
+                        <i :tabindex="-1" class="el-input__icon icon-performance navigation-btn" @click="function_button_click('open-profile-view')"></i>
+                    </el-tooltip>
+
+                    <el-tooltip effect="dark" content="Select List" placement="bottom">
+                        <i :tabindex="-1" class="el-input__icon icon-select-list navigation-btn" @click="function_button_click('open-select-list-view')"></i>
+                    </el-tooltip>
+                    
+                    <el-tooltip effect="dark" content="Model MiniMap" placement="bottom">
+                        <i :tabindex="-1" class="el-input__icon icon-overall navigation-btn" @click="function_button_click('open-bird-eye-view')"></i>
+                    </el-tooltip>
+
+
+                    <el-tooltip effect="dark" content="Search" placement="bottom">
+                        <i :tabindex="-1" class="el-input__icon icon-search navigation-btn" @click="function_button_click('open-search-view')"></i>
+                    </el-tooltip>
+
+                    <el-tooltip effect="dark" content="Fork" placement="bottom">
+                        <i :tabindex="-1" class="el-input__icon el-icon-share navigation-btn" @click="function_button_click('open-fork-view')"></i>
+                    </el-tooltip>
+
+                    <el-tooltip effect="dark" content="Comments" placement="bottom">
+                        <i :tabindex="-1" class="el-input__icon icon-issue-list navigation-btn" @click="function_button_click('open-issuelist-view')"></i>
+                    </el-tooltip>
+
+                    <el-tooltip effect="dark" content="Extract Subgraph from Selected Nodes" placement="bottom">
+                        <i :tabindex="-1" class="el-input__icon icon-extract-subgraph navigation-btn" @click="function_button_click('download-current-selected-nodes-as-a-model')"></i>
+                    </el-tooltip>
+
+                    <el-tooltip effect="dark" content="Profiling Selected Subgraph" placement="bottom">
+                        <i :tabindex="-1" class="el-input__icon el-icon-data-line navigation-btn" @click="profiling_button_click"></i>
+                    </el-tooltip>
+
+                </div>
+            </div>
+            <div v-if="highlight_precision == 'strongly'" class="highlight-precision-tips">
+                <div class="highlight-precision-tips-item">
+                    <div class="highlight-precision-tips-item-title">FP32</div>
+                    <div class="highlight-precision-tips-item-block-fp32"></div>
+                </div>
+                <div class="highlight-precision-tips-item">
+                    <div class="highlight-precision-tips-item-title">FP16</div>
+                    <div class="highlight-precision-tips-item-block-fp16"></div>
+                </div>
+                <div class="highlight-precision-tips-item">
+                    <div class="highlight-precision-tips-item-title">INT8</div>
+                    <div class="highlight-precision-tips-item-block-int8"></div>
+                </div>
+            </div>
+            <el-card ref="chat_agent_plane" class="view-plane chat-agent-plane" :style="{display: (chat_agent.show ? 'flex' : 'none')}">
+                <div ref="chat_agent_plane_header" slot="header" class="clearfix">
+                  <div style="display: inline-block;">
+                    <span class="plane-title"><i class="el-icon-chat-dot-round chat-agent-logo"></i> Chat Agent</span>
+                    <el-button plain type="primary" size="mini" icon="el-icon-setting" @click="chat_open_settings" class="avoid-pointer-event">Settings</el-button>
+                  </div>
+                  <span class="close-button"><i @click="chat_agent.show = false" class="el-input__icon el-icon-error avoid-pointer-event"></i></span>
+                </div>
+                <div class="chat-agent-sessions-bar">
+                    <div class="chat-agent-new" title="New chat" @click="chat_new_session"><i class="el-icon-plus"></i></div>
+                    <div class="chat-agent-sessions-scroll" @wheel.prevent="chat_sessions_wheel($event)">
+                        <div class="chat-agent-session" :class="{'chat-agent-session-current': session.session_id == chat_agent.current_session}"
+                             v-for="session in chat_agent.sessions" :key="session.session_id" @click="chat_switch_session(session.session_id)" :title="session.title">
+                            <span class="chat-agent-session-title">{{session.title}}</span>
+                            <i class="el-icon-close chat-agent-session-close" @click.stop="chat_delete_session(session)"></i>
+                        </div>
+                    </div>
+                </div>
+                <pre class="chat-tool-tipbox" v-show="chat_agent.tool_tip.show" :style="{left: chat_agent.tool_tip.x + 'px', top: chat_agent.tool_tip.y + 'px'}">{{chat_agent.tool_tip.text}}</pre>
+                <div class="chat-agent-main">
+                    <div id="chat-agent-transcript" class="chat-agent-transcript">
+                        <template v-for="(message, message_index) in chat_agent.messages">
+                            <div v-if="chat_is_bubble(message)" :key="message_index" class="chat-msg" :class="'chat-msg-' + message.role">
+                                <div v-if="message.role == 'assistant'" class="chat-msg-md" v-html="chat_markdown(message.content)"></div>
+                                <span v-else v-html="chat_user_html(message.content)"></span>
+                            </div>
+                            <div v-if="message.role == 'notice'" :key="message_index + '-notice'" class="chat-msg-notice"><i class="el-icon-warning-outline"></i> {{message.content}}</div>
+                            <div v-if="message.role == 'assistant' && message.tool_calls != null" :key="message_index + '-tools'" class="chat-tools">
+                                <span class="chat-tool-chip" v-for="call in message.tool_calls" :key="call.id" @mouseenter="chat_tool_tip_show(call, $event)" @mouseleave="chat_tool_tip_hide" @click="chat_tool_call_click(call)"><i class="el-icon-cpu"></i>{{chat_tool_label(call)}}</span>
+                            </div>
+                        </template>
+                        <div v-if="chat_agent.stream_text != '' && chat_agent.run_session == chat_agent.current_session" class="chat-msg chat-msg-assistant chat-msg-streaming">
+                            <div class="chat-msg-md" v-html="chat_markdown(chat_agent.stream_text)"></div>
+                        </div>
+                        <template v-if="chat_agent.run_session == chat_agent.current_session">
+                            <div v-for="(pending_text, pending_index) in chat_agent.pending_user_texts" :key="'pending-' + pending_index" class="chat-msg chat-msg-user chat-msg-pending" v-html="chat_user_html(pending_text)"></div>
+                        </template>
+                        <div v-if="chat_agent.streaming && chat_agent.stream_text == '' && chat_agent.run_session == chat_agent.current_session" class="chat-typing"><span></span><span></span><span></span></div>
+                        <div v-if="chat_agent.messages.length == 0 && !chat_agent.streaming" class="chat-empty">
+                            <i class="el-icon-chat-dot-round"></i>
+                            <div>Ask anything about this model - I can search, select, profile and analyze it for you.</div>
+                        </div>
+                    </div>
+                    <div class="chat-agent-inputbar">
+                        <div id="chat-agent-input" class="chat-editor" contenteditable="true"
+                             data-placeholder="Message the agent... (Enter to send, Shift+Enter for a new line)"
+                             @input="chat_editor_sync" @keydown="chat_input_keydown"
+                             @compositionstart="chat_composition_start" @compositionend="chat_composition_end"
+                             @copy="chat_editor_copy" @cut="chat_editor_cut" @paste="chat_editor_paste"></div>
+                        <el-button v-if="!(chat_agent.streaming && chat_agent.run_session == chat_agent.current_session)" class="chat-send-btn" circle type="primary" icon="el-icon-position" :disabled="chat_agent.input.trim() == ''" @click="chat_send"></el-button>
+                        <el-button v-else class="chat-send-btn" circle type="danger" icon="el-icon-video-pause" title="Stop" @click="chat_stop"></el-button>
+                    </div>
+                </div>
+            </el-card>
+            <el-dialog class="chat-tool-call-dlg" width="760px" top="8vh" :visible.sync="chat_agent.tool_call_dlg.show">
+                <div slot="title">
+                    <div class="dlg-title"><i class="el-icon-cpu"></i>Tool Call: {{chat_agent.tool_call_dlg.name}}</div>
+                    <div class="dlg-sub">{{chat_agent.tool_call_dlg.call_id}}</div>
+                </div>
+                <div class="dlg-section">
+                    <div class="dlg-section-title"><i class="el-icon-edit-outline"></i>{{chat_agent.tool_call_dlg.is_code ? 'Code' : 'Arguments'}}</div>
+                    <pre class="chat-tool-call-pre">{{chat_agent.tool_call_dlg.args_text}}</pre>
+                </div>
+                <div class="dlg-section">
+                    <div class="dlg-section-title"><i class="el-icon-finished"></i>Result</div>
+                    <pre class="chat-tool-call-pre">{{chat_agent.tool_call_dlg.result_text}}</pre>
+                </div>
+                <span slot="footer" class="dialog-footer">
+                    <el-button size="small" icon="el-icon-document-copy" @click="copy_content(chat_agent.tool_call_dlg.args_text, 'Copied.')">{{chat_agent.tool_call_dlg.is_code ? 'Copy Code' : 'Copy Arguments'}}</el-button>
+                    <el-button size="small" icon="el-icon-document-copy" @click="copy_content(chat_agent.tool_call_dlg.result_text, 'Copied.')">Copy Result</el-button>
+                    <el-button size="small" type="primary" @click="chat_agent.tool_call_dlg.show = false">Close</el-button>
+                </span>
+            </el-dialog>
+            <el-dialog class="drop-upload-dlg" width="440px" :visible.sync="drop_upload_dlg.show"
+                       :close-on-click-modal="false" :show-close="drop_upload_dlg.status != 'uploading'">
+                <div slot="title">
+                    <div class="dlg-title"><i class="el-icon-upload"></i>Upload & Create</div>
+                    <div class="dlg-sub">Creating a new view from {{drop_upload_dlg.filename}}</div>
+                </div>
+                <div class="dlg-section">
+                    <el-progress :percentage="drop_upload_dlg.progress"
+                                 :status="drop_upload_dlg.status == 'error' ? 'exception' : (drop_upload_dlg.status == 'done' || drop_upload_dlg.status == 'blocked' ? 'success' : null)"></el-progress>
+                    <div class="drop-upload-hint" v-if="drop_upload_dlg.status == 'uploading'">Uploading to the server...</div>
+                    <div class="drop-upload-hint" v-if="drop_upload_dlg.status == 'done'">Upload complete - opening the create page...</div>
+                    <div class="drop-upload-hint" v-if="drop_upload_dlg.status == 'error'">The upload failed - close this dialog and try again.</div>
+                    <div class="drop-upload-blocked" v-if="drop_upload_dlg.status == 'blocked'">
+                        <div class="drop-upload-hint">Upload complete, but the browser blocked the new tab.</div>
+                        <a class="el-button el-button--primary el-button--small drop-upload-open-btn" :href="drop_upload_dlg.create_url" target="_blank" @click="drop_upload_dlg.show = false"><i class="el-icon-top-right"></i> Open the Create Page</a>
+                    </div>
+                </div>
+            </el-dialog>
+            <el-dialog class="chat-config-dlg" width="520px" :visible.sync="llm_settings_dlg.show">
+                <div slot="title">
+                    <div class="dlg-title"><i class="el-icon-connection"></i>LLM Settings</div>
+                    <div class="dlg-sub">One configuration for the Perf Agent AND the Chat Agent - stored in this browser only, never sent to the PerfView server.</div>
+                </div>
+                <div class="dlg-section">
+                    <div class="dlg-section-title"><i class="el-icon-connection"></i>LLM Endpoint</div>
+                    <el-form label-width="90px" size="small" @submit.native.prevent>
+                        <el-form-item label="Base URL"><el-input v-model="llm_settings_dlg.base_url" placeholder="https://api.example.com/v1"></el-input></el-form-item>
+                        <el-form-item label="API Key"><el-input v-model="llm_settings_dlg.key" show-password placeholder="sk-..."></el-input></el-form-item>
+                        <el-form-item label="Model"><el-input v-model="llm_settings_dlg.model" placeholder="gpt-4o"></el-input></el-form-item>
+                    </el-form>
+                </div>
+                <span slot="footer" class="dialog-footer">
+                    <el-button size="small" @click="llm_settings_dlg.show = false">Cancel</el-button>
+                    <el-button size="small" type="primary" icon="el-icon-check" @click="llm_settings_confirm">Save</el-button>
+                </span>
+            </el-dialog>
+            <el-dialog class="chat-settings-dlg" width="640px" :visible.sync="chat_agent.settings_dlg.show">
+                <div slot="title">
+                    <div class="dlg-title"><i class="el-icon-setting"></i>Chat Agent Settings</div>
+                    <div class="dlg-sub">The LLM endpoint is shared with the Perf Agent; the system prompt is read-only.</div>
+                </div>
+                <div class="dlg-section">
+                    <el-button size="small" icon="el-icon-view" @click="chat_agent.settings_dlg.show_prompt = !chat_agent.settings_dlg.show_prompt">{{chat_agent.settings_dlg.show_prompt ? 'Hide Prompt' : 'Show Prompt'}}</el-button>
+                    <el-button size="small" icon="el-icon-connection" @click="llm_open_settings(null)">LLM Settings</el-button>
+                </div>
+                <pre v-if="chat_agent.settings_dlg.show_prompt" class="chat-system-prompt-pre">{{chat_agent.system_prompt || 'Loading the system prompt...'}}</pre>
+                <span slot="footer" class="dialog-footer">
+                    <el-button size="small" @click="chat_agent.settings_dlg.show = false">Close</el-button>
+                </span>
+            </el-dialog>
+            <div id="chat-selection-menu" class="chat-selection-menu" v-show="chat_selection_menu.show"
+                 :style="{left: chat_selection_menu.x + 'px', top: chat_selection_menu.y + 'px'}"
+                 @pointerdown.stop @click="chat_add_selection_to_session">
+                <i class="el-icon-chat-dot-round"></i> Add to current session ({{chat_selection_menu.count}})
+            </div>
+            <div class="function-buttons">
+                <el-tooltip effect="dark" content="Home" placement="top">
+                    <i onclick="window.open('/', '_self')" class="function-button el-icon-house"></i>
+                </el-tooltip>
+                <el-tooltip effect="dark" :content="'Switch to ' + (global_theme == 'light' ? 'dark' : 'light') + ' theme'" placement="top">
+                    <i @click="switch_theme" class="function-button" :class="{'el-icon-sunny': global_theme == 'light', 'el-icon-moon': global_theme == 'dark'}"></i>
+                </el-tooltip>
+                <el-tooltip effect="dark" :content="highlight_precision == 'strongly' ? 'Hide Node Precision' : 'Show Node Precision'" placement="top">
+                    <i @click="switch_highlight_precision" class="function-button" :class="{'el-icon-aim': highlight_precision == 'strongly', 'el-icon-brush': highlight_precision == 'weakly'}"></i>
+                </el-tooltip>
+                <el-tooltip effect="dark" content="Perf Agent" placement="top">
+                    <i @click="agent_perf_optimization_click" class="function-button el-icon-odometer" :class="{'chat-agent-active': agent_sessions_plane.show}"></i>
+                </el-tooltip>
+                <el-tooltip effect="dark" content="Chat Agent" placement="top">
+                    <i @click="chat_agent_click" class="function-button el-icon-chat-dot-round" :class="{'chat-agent-active': chat_agent.show}"></i>
+                </el-tooltip>
+            </div>
+        </div>
+        <script type="module" src="/static/depends/graph.js"></script>
+        <link rel="modulepreload" href="/static/onnx/highlight.js" />
+        <link rel="modulepreload" href="/static/onnx/constants.js" />
+        <link rel="modulepreload" href="/static/onnx/graph_model.js" />
+        <link rel="modulepreload" href="/static/onnx/birdeye.js" />
+        <link rel="modulepreload" href="/static/onnx/viewer_ui.js" />
+        <link rel="modulepreload" href="/static/onnx/render.js" />
+        <link rel="modulepreload" href="/static/onnx/panels/ui_core.js" />
+        <link rel="modulepreload" href="/static/onnx/panels/issues.js" />
+        <link rel="modulepreload" href="/static/onnx/panels/profile_tables.js" />
+        <link rel="modulepreload" href="/static/onnx/panels/subgraph_editor.js" />
+        <link rel="modulepreload" href="/static/onnx/panels/info_panels.js" />
+        <link rel="modulepreload" href="/static/onnx/panels/perf_agent.js" />
+        <link rel="modulepreload" href="/static/onnx/panels/chat_agent.js" />
+        <link rel="modulepreload" href="/static/onnx/panels/window_manager.js" />
+        <script type="module" src="/static/onnx.js"></script>
+    </body>
+</html>

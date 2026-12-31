@@ -1,0 +1,99 @@
+<!--
+  SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+  SPDX-License-Identifier: Apache-2.0
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+  http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+-->
+<html>
+    <head>
+        <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+        <link rel="stylesheet" href="/static/depends/element-ui.css">
+        <link rel="stylesheet" href="/static/theme.css">
+        <link rel="icon" href="/static/favicon.jpg" sizes="32x32" />
+        <style type="text/css">
+            .toolbar{display: flex; align-items: center; gap: 10px; margin-bottom: 12px;}
+            .card-search-input{width: 340px;}
+            .type-filter{width: 170px;}
+            .el-card__body{padding: 14px;}
+            .views-table .el-table__body-wrapper tr{cursor: pointer;}
+            .views-table .cell{line-height: 19px; font-size: 14px;}
+            .empty-tip{color: #909399; text-align: center; padding: 30px 0;}
+            .pager-line{display: flex; justify-content: space-between; align-items: center; margin-top: 12px;}
+            .total-tip{color: #909399; font-size: 13px;}
+        </style>
+        <title>PerfView - Views</title>
+        <script type="text/javascript" src="/static/depends/vue.js"></script>
+        <script type="text/javascript" src="/static/depends/element-ui.js"></script>
+    </head>
+    <body>
+        <div id="addition-ui">
+            <div class="page-header">
+                <div class="page-title">
+                    <a class="brand-link" href="/" title="Back to the home page"><span class="brand-mark"><i class="el-icon-data-line"></i></span>PerfView</a><span class="divider">/</span>Views
+                    <span class="sub">browse, open and manage analysis views</span>
+                </div>
+                <div>
+                    <el-button icon="el-icon-refresh" @click="update_search" :loading="search_card.loading">Refresh</el-button>
+                    <el-button icon="el-icon-plus" @click="navigate_to_create">New View</el-button>
+                </div>
+            </div>
+            <el-card class="box-card" shadow="never">
+                <div class="toolbar">
+                    <el-input ref="search_card_keywords_input" class="card-search-input" clearable
+                              @keypress.enter.native="do_search" @clear="do_search"
+                              v-model="search_card.keywords"
+                              placeholder="Search by view name or folder..."></el-input>
+                    <el-select class="type-filter" v-model="search_card.view_type" @change="do_search" placeholder="All types">
+                        <el-option label="All types" value=""></el-option>
+                        <el-option label="ONNX" value="onnx"></el-option>
+                        <el-option label="Comparison" value="onnx_with_kernel_match"></el-option>
+                        <el-option label="Trex" value="trex"></el-option>
+                    </el-select>
+                    <el-button type="primary" icon="el-icon-search" @click="do_search">Search</el-button>
+                </div>
+                <el-table class="views-table" v-loading="search_card.loading" :data="search_card.search_views"
+                          @row-click="navigate_to_view" style="width: 100%" border stripe>
+                    <el-table-column prop="idd" label="ID" width="70" sortable></el-table-column>
+                    <el-table-column prop="name" label="Name" min-width="260" sortable></el-table-column>
+                    <el-table-column label="Type" width="130" sortable prop="view_type">
+                        <template slot-scope="scope">
+                            <el-tag size="small" :type="type_tag_style(scope.row.view_type)">{{type_label(scope.row.view_type)}}</el-tag>
+                        </template>
+                    </el-table-column>
+                    <el-table-column prop="virtual_folder" label="Folder" width="200" sortable show-overflow-tooltip></el-table-column>
+                    <el-table-column prop="description" label="Description" min-width="240" show-overflow-tooltip></el-table-column>
+                    <el-table-column prop="create_time" label="Created" width="170" sortable></el-table-column>
+                    <template slot="empty">
+                        <div class="empty-tip">
+                            <div v-if="search_card.loaded_once">No views match the current search.</div>
+                            <div v-else>Loading...</div>
+                        </div>
+                    </template>
+                </el-table>
+                <div class="pager-line">
+                    <span class="total-tip">{{search_card.total}} view(s)</span>
+                    <el-pagination
+                      @size-change="search_card_size_change"
+                      @current-change="search_card_current_change"
+                      :page-sizes="[20, 30, 50]"
+                      :page-size="search_card.pagesize"
+                      :current-page="search_card.page"
+                      layout="sizes, prev, pager, next, jumper"
+                      :total="search_card.total">
+                    </el-pagination>
+                </div>
+            </el-card>
+        </div>
+        <script type="module" src="/static/views.js"></script>
+    </body>
+</html>

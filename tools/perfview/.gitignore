@@ -1,0 +1,39 @@
+*.onnx
+*.db
+__pycache__
+datas
+*.log
+/.vscode
+/.pytest_cache
+# The project keeps no test suite; local test scaffolding never gets committed.
+/tests/
+/pytest.ini
+conftest.py
+/.claude
+scripts/*.env
+CLAUDE.md
+/.venv
+
+# --- depends/perf-agent (vendored perf agent; rules merged from its own .gitignore) ---
+# user-cloned kernel libraries (CUTLASS / FlashInfer, see README Get the code)
+depends/perf-agent/depends/
+depends/perf-agent/**/*.egg-info/
+depends/perf-agent/**/build/
+depends/perf-agent/**/dist/
+depends/perf-agent/env/
+depends/perf-agent/**/*.so
+depends/perf-agent/sessions/
+depends/perf-agent/tmp/
+depends/perf-agent/backup/
+depends/perf-agent/builds/
+depends/perf-agent/metadata/
+depends/perf-agent/extra_data/
+depends/perf-agent/configs/*-localtest*.json
+depends/perf-agent/configs/*nodes.json
+depends/perf-agent/.claude/
+depends/perf-agent/pytest.ini
+depends/perf-agent/.pytest_cache/
+depends/perf-agent/.vscode/
+depends/perf-agent/tests/
+# tracked example asset, exempt from the global *.onnx rule above
+!depends/perf-agent/assets/example.onnx

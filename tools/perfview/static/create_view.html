@@ -1,0 +1,366 @@
+<!--
+  SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+  SPDX-License-Identifier: Apache-2.0
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+  http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+-->
+<html>
+    <head>
+        <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+        <link rel="stylesheet" href="/static/depends/element-ui.css">
+        <link rel="stylesheet" href="/static/theme.css">
+        <link rel="icon" href="/static/favicon.jpg" sizes="32x32" />
+        <style type="text/css">
+            .card-header-line .el-switch{margin-right: 18px;}
+            .section-row{display: flex; margin-top: 20px;}
+            .section-row-first{margin-top: 0;}
+            .section-label{width: 120px; flex: none; padding-top: 12px; font-size: 13px; font-weight: 600; color: #606266;}
+            .tile-grid{display: flex; flex-wrap: wrap; gap: 12px; flex: 1;}
+            .upload-tile{position: relative; width: 186px; min-height: 118px; box-sizing: border-box;
+                         border: 1px dashed #c0c4cc; border-radius: 8px; background: #fafbfc;
+                         cursor: pointer; user-select: none; text-align: center; padding: 16px 12px;
+                         display: flex; flex-direction: column; justify-content: center;
+                         transition: border-color .2s, background .2s, box-shadow .2s;}
+            .upload-tile:hover{border-color: #409EFF; background: #f0f7ff; box-shadow: 0 2px 8px rgba(64, 158, 255, .15);}
+            .tile-icon{font-size: 26px; color: #909399; margin-bottom: 8px; transition: color .2s;}
+            .upload-tile:hover .tile-icon{color: #409EFF;}
+            .tile-title{font-size: 13px; color: #303133; line-height: 1.4; white-space: break-spaces; word-break: break-all;}
+            .tile-hint{font-size: 11px; color: #c0c4cc; margin-top: 6px;}
+            .tile-progress{margin-top: 8px;}
+            .tile-required{border-color: #f6bdbd; background: #fffafa;}
+            .tile-required .tile-badge{position: absolute; top: 6px; right: 8px; font-size: 10px; color: #f56c6c;}
+            .tile-has-file{border-style: solid; border-color: #67c23a; background: #f4fbf0;}
+            .tile-has-file .tile-icon{color: #67c23a;}
+            .tile-has-file .tile-hint{color: #67c23a;}
+            .dlg-attached{margin-bottom: 14px; padding: 10px 12px; background: #f5f7fa; border-radius: 6px;
+                          display: flex; align-items: center; flex-wrap: wrap; gap: 6px;}
+            .dlg-attached-label{font-size: 12px; color: #909399; margin-right: 4px;}
+            .file-browser-area{cursor: pointer; user-select: none; text-align: center; padding: 40px 0;
+                               border: 1px dashed #c0c4cc; border-radius: 8px; color: #909399;
+                               transition: border-color .2s, background .2s;}
+            .file-browser-area:hover{border-color: #409EFF; background: #f0f7ff; color: #409EFF;}
+            .el-progress-bar__innerText{color: #fff !important}
+            .notice-well{flex: 1; padding: 12px 14px; font-size: 13px; color: #c0c4cc; line-height: 1.6;}
+            .notice-well code{font-size: 12px; color: #409EFF; background: #eef3fa; padding: 1px 5px; border-radius: 4px;}
+            .notice-command{margin: 8px 0 0 0; padding: 10px 12px; background: #2d2f34; color: #e2e5ea;
+                            border-radius: 6px; font-size: 12px; line-height: 1.7; overflow-x: auto;
+                            font-family: Menlo, Consolas, monospace; white-space: pre;}
+            .btn-disable{background-color: #aaa !important; border-color: #aaa !important}
+            .el-tabs__nav-scroll{user-select: none;}
+            .el-tabs--border-card{border-color: #ebeef5; box-shadow: none; border-radius: 6px; overflow: hidden;}
+            .el-tabs--border-card > .el-tabs__header{background-color: #fafbfc; border-bottom-color: #ebeef5;}
+            .el-tabs--border-card > .el-tabs__header .el-tabs__item{color: #606266;}
+        </style>
+        <title>PerfView - Create View</title>
+        <script type="text/javascript" src="/static/version.js"></script>
+        <script type="text/javascript" src="/static/depends/vue.js"></script>
+        <script type="text/javascript" src="/static/depends/element-ui.js"></script>
+        <script type="text/javascript" src="/static/depends/spark-md5.js"></script>
+    </head>
+    <body>
+        <div id="addition-ui">
+            <input style="display: none;" type="file" id="file-broswer" accept="*" ref="file_broswer"/>
+            <div class="page-header">
+                <div class="page-title">
+                    <a class="brand-link" href="/" title="Back to the home page"><span class="brand-mark"><i class="el-icon-data-line"></i></span>PerfView</a><span class="divider">/</span>Create View
+                    <span class="sub">upload model and profiling files, then open a new analysis view</span>
+                </div>
+                <div>
+                    <el-button icon="el-icon-tickets" onclick="window.open('/views', '_self')">All Views</el-button>
+                </div>
+            </div>
+            <el-card class="box-card" shadow="never">
+                <div slot="header" class="card-header-line">
+                    <span class="card-title"><i class="el-icon-share"></i>ONNX View</span>
+                    <span class="card-sub">interactive ONNX graph with optional per-layer profiling and A/B comparison</span>
+                    <el-switch v-model="with_kernel_match_report" active-text="Comparison (A/B)" active-color="#13ce66"></el-switch>
+                    <el-button icon="el-icon-document-copy" @click="open_clone_views_from">Fork From</el-button>
+                    <el-button ref="open_onnx_view" type="primary" icon="el-icon-view" @click="open_onnx_view">Open</el-button>
+                </div>
+                <div class="section-row section-row-first">
+                    <div class="section-label">Required</div>
+                    <div class="tile-grid">
+                        <div class="upload-tile tile-required" :class="{'tile-has-file': btn_progress.onnx_model.file_id != null}"
+                             @click="setup_onnx_model"
+                             @drop="setup_file_ondrop($event, btn_progress.onnx_model, [after_onnx_uploaded])"
+                             @dragover="setup_file_dragover">
+                            <span class="tile-badge">Required</span>
+                            <i class="tile-icon" :class="btn_progress.onnx_model.file_id != null ? 'el-icon-circle-check' : 'el-icon-cpu'"></i>
+                            <div class="tile-title">{{btn_progress.onnx_model.title}}</div>
+                            <div class="tile-hint">{{btn_progress.onnx_model.file_id != null ? "File attached" : "Click or drop a file"}}</div>
+                            <div class="tile-progress" v-show="btn_progress.onnx_model.show">
+                                <el-progress :stroke-width="16" :text-inside="true" :percentage="btn_progress.onnx_model.progress"></el-progress>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="section-row">
+                    <div class="section-label">Profile A</div>
+                    <div class="tile-grid">
+                        <div class="upload-tile" :class="{'tile-has-file': btn_progress.onnx_layerinfo.file_id != null}"
+                             @click="setup_onnx_layerinfo"
+                             @drop="setup_file_ondrop($event, btn_progress.onnx_layerinfo)"
+                             @dragover="setup_file_dragover">
+                            <i class="tile-icon" :class="btn_progress.onnx_layerinfo.file_id != null ? 'el-icon-circle-check' : 'el-icon-tickets'"></i>
+                            <div class="tile-title">{{btn_progress.onnx_layerinfo.title}}</div>
+                            <div class="tile-hint">{{btn_progress.onnx_layerinfo.file_id != null ? "File attached" : "Click or drop a file"}}</div>
+                            <div class="tile-progress" v-show="btn_progress.onnx_layerinfo.show">
+                                <el-progress :stroke-width="16" :text-inside="true" :percentage="btn_progress.onnx_layerinfo.progress"></el-progress>
+                            </div>
+                        </div>
+                        <div class="upload-tile" :class="{'tile-has-file': btn_progress.onnx_profile.file_id != null}"
+                             @click="setup_onnx_profile"
+                             @drop="setup_file_ondrop($event, btn_progress.onnx_profile)"
+                             @dragover="setup_file_dragover">
+                            <i class="tile-icon" :class="btn_progress.onnx_profile.file_id != null ? 'el-icon-circle-check' : 'el-icon-data-line'"></i>
+                            <div class="tile-title">{{btn_progress.onnx_profile.title}}</div>
+                            <div class="tile-hint">{{btn_progress.onnx_profile.file_id != null ? "File attached" : "Click or drop a file"}}</div>
+                            <div class="tile-progress" v-show="btn_progress.onnx_profile.show">
+                                <el-progress :stroke-width="16" :text-inside="true" :percentage="btn_progress.onnx_profile.progress"></el-progress>
+                            </div>
+                        </div>
+                        <div class="upload-tile"
+                             @click="profile_layers_setup_from_logfile"
+                             @drop="setup_file_ondrop($event, btn_progress.onnx_profile_layers_from_logfile, [profile_layers_setup_from_logfile_request_files, config_profile_layers_for_onnx])"
+                             @dragover="setup_file_dragover">
+                            <i class="tile-icon el-icon-magic-stick"></i>
+                            <div class="tile-title">{{btn_progress.onnx_profile_layers_from_logfile.title}}</div>
+                            <div class="tile-hint">Generates Profile &amp; LayerInfo</div>
+                            <div class="tile-progress" v-show="btn_progress.onnx_profile_layers_from_logfile.show">
+                                <el-progress :stroke-width="16" :text-inside="true" :percentage="btn_progress.onnx_profile_layers_from_logfile.progress"></el-progress>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="section-row" v-if="with_kernel_match_report">
+                    <div class="section-label">Profile B</div>
+                    <div class="tile-grid">
+                        <div class="upload-tile" :class="{'tile-has-file': btn_progress.onnx_layerinfo_compared.file_id != null}"
+                             @click="setup_onnx_layerinfo_compared"
+                             @drop="setup_file_ondrop($event, btn_progress.onnx_layerinfo_compared)"
+                             @dragover="setup_file_dragover">
+                            <i class="tile-icon" :class="btn_progress.onnx_layerinfo_compared.file_id != null ? 'el-icon-circle-check' : 'el-icon-tickets'"></i>
+                            <div class="tile-title">{{btn_progress.onnx_layerinfo_compared.title}}</div>
+                            <div class="tile-hint">{{btn_progress.onnx_layerinfo_compared.file_id != null ? "File attached" : "Click or drop a file"}}</div>
+                            <div class="tile-progress" v-show="btn_progress.onnx_layerinfo_compared.show">
+                                <el-progress :stroke-width="16" :text-inside="true" :percentage="btn_progress.onnx_layerinfo_compared.progress"></el-progress>
+                            </div>
+                        </div>
+                        <div class="upload-tile" :class="{'tile-has-file': btn_progress.onnx_profile_compared.file_id != null}"
+                             @click="setup_onnx_profile_compared"
+                             @drop="setup_file_ondrop($event, btn_progress.onnx_profile_compared)"
+                             @dragover="setup_file_dragover">
+                            <i class="tile-icon" :class="btn_progress.onnx_profile_compared.file_id != null ? 'el-icon-circle-check' : 'el-icon-data-line'"></i>
+                            <div class="tile-title">{{btn_progress.onnx_profile_compared.title}}</div>
+                            <div class="tile-hint">{{btn_progress.onnx_profile_compared.file_id != null ? "File attached" : "Click or drop a file"}}</div>
+                            <div class="tile-progress" v-show="btn_progress.onnx_profile_compared.show">
+                                <el-progress :stroke-width="16" :text-inside="true" :percentage="btn_progress.onnx_profile_compared.progress"></el-progress>
+                            </div>
+                        </div>
+                        <div class="upload-tile"
+                             @click="profile_layers_setup_from_logfile_compared"
+                             @drop="setup_file_ondrop($event, btn_progress.onnx_profile_layers_from_logfile_compared, [profile_layers_setup_from_logfile_request_files, config_profile_layers_for_onnx_compared])"
+                             @dragover="setup_file_dragover">
+                            <i class="tile-icon el-icon-magic-stick"></i>
+                            <div class="tile-title">{{btn_progress.onnx_profile_layers_from_logfile_compared.title}}</div>
+                            <div class="tile-hint">Generates Profile &amp; LayerInfo</div>
+                            <div class="tile-progress" v-show="btn_progress.onnx_profile_layers_from_logfile_compared.show">
+                                <el-progress :stroke-width="16" :text-inside="true" :percentage="btn_progress.onnx_profile_layers_from_logfile_compared.progress"></el-progress>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="section-row">
+                    <div class="section-label"></div>
+                    <div class="notice-well">
+                        trtexec ... --profilingVerbosity=detailed --exportLayerInfo=LayerInfo.json --exportProfile=Profile.json > Build.log 2>&1
+                    </div>
+                </div>
+            </el-card>
+            <el-card class="box-card" shadow="never">
+                <div slot="header" class="card-header-line">
+                    <span class="card-title"><i class="el-icon-s-promotion"></i>Trex View</span>
+                    <span class="card-sub">TensorRT engine exploration from an engine layer-info dump</span>
+                    <el-button type="primary" icon="el-icon-view" @click="open_trex_view">Open</el-button>
+                </div>
+                <div class="section-row section-row-first">
+                    <div class="section-label">Profile Files</div>
+                    <div class="tile-grid">
+                        <div class="upload-tile tile-required" :class="{'tile-has-file': btn_progress.trex_layerinfo.file_id != null}"
+                             @click="setup_trex_layerinfo"
+                             @drop="setup_file_ondrop($event, btn_progress.trex_layerinfo)"
+                             @dragover="setup_file_dragover">
+                            <span class="tile-badge">Required</span>
+                            <i class="tile-icon" :class="btn_progress.trex_layerinfo.file_id != null ? 'el-icon-circle-check' : 'el-icon-tickets'"></i>
+                            <div class="tile-title">{{btn_progress.trex_layerinfo.title}}</div>
+                            <div class="tile-hint">{{btn_progress.trex_layerinfo.file_id != null ? "File attached" : "Click or drop a file"}}</div>
+                            <div class="tile-progress" v-show="btn_progress.trex_layerinfo.show">
+                                <el-progress :stroke-width="16" :text-inside="true" :percentage="btn_progress.trex_layerinfo.progress"></el-progress>
+                            </div>
+                        </div>
+                        <div class="upload-tile" :class="{'tile-has-file': btn_progress.trex_profile.file_id != null}"
+                             @click="setup_trex_profile"
+                             @drop="setup_file_ondrop($event, btn_progress.trex_profile)"
+                             @dragover="setup_file_dragover">
+                            <i class="tile-icon" :class="btn_progress.trex_profile.file_id != null ? 'el-icon-circle-check' : 'el-icon-data-line'"></i>
+                            <div class="tile-title">{{btn_progress.trex_profile.title}}</div>
+                            <div class="tile-hint">{{btn_progress.trex_profile.file_id != null ? "File attached" : "Click or drop a file"}}</div>
+                            <div class="tile-progress" v-show="btn_progress.trex_profile.show">
+                                <el-progress :stroke-width="16" :text-inside="true" :percentage="btn_progress.trex_profile.progress"></el-progress>
+                            </div>
+                        </div>
+                        <div class="upload-tile"
+                             @click="trex_profile_layers_setup_from_logfile"
+                             @drop="setup_file_ondrop($event, btn_progress.trex_profile_layers_from_logfile, [profile_layers_setup_from_logfile_request_files, config_profile_layers_for_trex])"
+                             @dragover="setup_file_dragover">
+                            <i class="tile-icon el-icon-magic-stick"></i>
+                            <div class="tile-title">{{btn_progress.trex_profile_layers_from_logfile.title}}</div>
+                            <div class="tile-hint">Generates Profile &amp; LayerInfo</div>
+                            <div class="tile-progress" v-show="btn_progress.trex_profile_layers_from_logfile.show">
+                                <el-progress :stroke-width="16" :text-inside="true" :percentage="btn_progress.trex_profile_layers_from_logfile.progress"></el-progress>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </el-card>
+            <el-dialog class="create-view-dlg" :visible.sync="create_view_dlg.show" width="560px" :close-on-click-modal="false">
+                <div slot="title">
+                    <div class="dlg-title"><i class="el-icon-circle-plus-outline"></i>Create a new view</div>
+                    <div class="dlg-sub">The view opens in a new page once it has been built.</div>
+                </div>
+                <div class="dlg-attached" v-if="attached_file_labels().length > 0">
+                    <span class="dlg-attached-label">Attached files:</span>
+                    <el-tag v-for="label in attached_file_labels()" :key="label" size="small" type="success">{{label}}</el-tag>
+                </div>
+                <el-form label-width="130px">
+                    <el-form-item label="Name">
+                      <el-input v-model="create_view_dlg.view_name" placeholder="A short name for the new view"></el-input>
+                    </el-form-item>
+                    <el-form-item label="Folder">
+                      <el-input v-model="create_view_dlg.folder" placeholder="Virtual folder used for grouping and search"></el-input>
+                    </el-form-item>
+                    <el-form-item label="Description">
+                      <el-input v-model="create_view_dlg.description" placeholder="Optional notes shown in the view list"></el-input>
+                    </el-form-item>
+                    <el-form-item label="Profile Name A">
+                      <el-input v-model="create_view_dlg.profile_name_A"></el-input>
+                    </el-form-item>
+                    <el-form-item v-if="with_kernel_match_report" label="Profile Name B">
+                      <el-input v-model="create_view_dlg.profile_name_B"></el-input>
+                    </el-form-item>
+                </el-form>
+                <div class="dlg-footer">
+                    <el-button @click="create_view_dlg.show = false">Cancel</el-button>
+                    <el-button type="primary" icon="el-icon-check" @click="confirm_create_a_view">Create View</el-button>
+                </div>
+            </el-dialog>
+            <el-dialog class="clone-views-from-dlg" :visible.sync="clone_views_from_dlg.show" width="560px" :close-on-click-modal="true">
+                <div slot="title">
+                    <div class="dlg-title"><i class="el-icon-document-copy"></i>Fork views</div>
+                    <div class="dlg-sub">Prefill every file slot from an existing view (and optionally a comparison view).</div>
+                </div>
+                <el-form label-width="140px">
+                    <el-form-item label="Source View">
+                        <el-input v-model="clone_views_from_dlg.source_view" ref="clone_views_from_dlg_source_view" placeholder="Please enter the source view id or URL."></el-input>
+                    </el-form-item>
+                    <el-form-item label="Comparison View">
+                        <el-input v-model="clone_views_from_dlg.comparison_view" placeholder="Please enter the comparison view id or URL."></el-input>
+                    </el-form-item>
+                </el-form>
+                <div class="dlg-footer">
+                    <el-button type="default" @click="cancel_clone_views_from">Cancel</el-button>
+                    <el-button type="primary" @click="confirm_clone_views_from">Confirm</el-button>
+                </div>
+            </el-dialog>
+
+            <el-dialog class="setup-file-dlg" :visible.sync="setup_file_dlg.show" width="560px" :close-on-click-modal="false">
+                <div slot="title">
+                    <div class="dlg-title"><i class="el-icon-paperclip"></i>Attach a file</div>
+                    <div class="dlg-sub">Upload a local file or import it from a URL or an SSH host.</div>
+                </div>
+                <el-tabs type="border-card" @tab-click="setup_file_dlg_tabclick" v-model="setup_file_dlg.tab_value">
+                    <el-tab-pane label="Upload" name="Upload">
+                        <el-form label-width="100px">
+                            <el-form-item label="Name">
+                                <el-input v-model="setup_file_dlg.file_name"></el-input>
+                              </el-form-item>
+                            <el-form-item label="Folder">
+                              <el-input v-model="setup_file_dlg.folder"></el-input>
+                            </el-form-item>
+                            <el-form-item label="Description">
+                              <el-input v-model="setup_file_dlg.description"></el-input>
+                            </el-form-item>
+                        </el-form>
+                        <div style="margin-top: 14px" :style="{display: (setup_file_dlg.upload.show ? 'none' : 'block')}" @click="setup_file_do_open_file_browser" @drop="setup_file_ondrop($event, setup_file_dlg.upload, [setup_file_on_file_drag_uploaded])" @dragover="setup_file_dragover" class="file-browser-area">
+                            <div style="padding: 10px 30px; font-size: 60px;">
+                                <i class="el-icon-upload2"></i>
+                            </div>
+                            Click to browse, or drag a file here to upload it.
+                        </div>
+                        <div style="margin-top: 14px" :style="{display: (setup_file_dlg.upload.show ? 'block' : 'none')}">
+                            <el-progress :stroke-width="26" :text-inside="true" :percentage="setup_file_dlg.upload.progress"></el-progress>
+                            <div>
+                                Uploading: {{setup_file_dlg.upload.title}}
+                            </div>
+                        </div>
+                    </el-tab-pane>
+                    <el-tab-pane label="From URL" name="FromURL">
+                        <el-form label-width="100px">
+                            <el-form-item label="URL">
+                                <el-input ref="from_url_input_url" v-model="setup_file_dlg.from_file_url" @input="from_url_changed" placeholder="Please input a file URL."></el-input>
+                            </el-form-item>
+                            <el-form-item label="Name">
+                                <el-input v-model="setup_file_dlg.file_name"></el-input>
+                              </el-form-item>
+                            <el-form-item label="Folder">
+                              <el-input v-model="setup_file_dlg.folder"></el-input>
+                            </el-form-item>
+                            <el-form-item label="Description">
+                              <el-input v-model="setup_file_dlg.description"></el-input>
+                            </el-form-item>
+                        </el-form>
+                        <div class="dlg-footer">
+                            <el-button type="primary" ref="from_url_confirm_btn" @click="confirm_from_url">Confirm</el-button>
+                        </div>
+                    </el-tab-pane>
+                    <el-tab-pane label="From SSH" name="FromSSH">
+                        <el-form label-width="120px">
+                            <el-form-item label="Remote Path">
+                                <el-input ref="from_ssh_input_path" v-model="setup_file_dlg.from_ssh_path" placeholder="For example: /path/to/file"></el-input>
+                            </el-form-item>
+                            <el-form-item label="Server Host">
+                                <el-input v-model="setup_file_dlg.from_ssh_ip" placeholder="For example: user@10.10.10.1"></el-input>
+                            </el-form-item>
+                            <el-form-item label="Password">
+                                <el-input v-model="setup_file_dlg.from_ssh_password" placeholder="For example: password"></el-input>
+                            </el-form-item>
+                            <el-form-item label="Name">
+                                <el-input v-model="setup_file_dlg.file_name"></el-input>
+                              </el-form-item>
+                            <el-form-item label="Folder">
+                              <el-input v-model="setup_file_dlg.folder"></el-input>
+                            </el-form-item>
+                            <el-form-item label="Description">
+                              <el-input v-model="setup_file_dlg.description"></el-input>
+                            </el-form-item>
+                        </el-form>
+                        <div class="dlg-footer">
+                            <el-button type="primary" ref="from_ssh_confirm_btn" @click="confirm_from_ssh">Confirm</el-button>
+                        </div>
+                    </el-tab-pane>
+                </el-tabs>
+            </el-dialog>
+        </div>
+        <script type="module" src="/static/create_view.js"></script>
+    </body>
+</html>

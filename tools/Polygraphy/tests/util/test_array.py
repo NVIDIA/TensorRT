@@ -252,3 +252,22 @@ class TestArrayMathFuncs:
         )
         obj = func(*build_inputs(obj))
         assert util.array.equal(obj, np.array(np_func(*build_inputs(np_arr))))
+
+
+@pytest.mark.parametrize(
+    "pads, axes, expected_pads",
+    [
+        ([(1, 0), (0, 2)], None, [(1, 0), (0, 2)]),
+        ([(0, 2)], [1], [(0, 0), (0, 2)]),
+        ([(3, 1)], [0], [(3, 1), (0, 0)]),
+    ],
+)
+@pytest.mark.parametrize("use_torch", [False, True], ids=["numpy", "torch"])
+def test_pad(pads, axes, expected_pads, use_torch):
+    np_arr = np.arange(1, 7, dtype=np.float32).reshape(2, 3)
+    obj = torch.from_numpy(np_arr) if use_torch else np_arr
+
+    padded = util.array.pad(obj, pads, axes)
+
+    assert type(padded) == type(obj)
+    assert util.array.equal(padded, np.pad(np_arr, expected_pads))

@@ -828,6 +828,111 @@ class TestToposort(object):
         graph.toposort()
         assert graph.functions == [func1, func2, func3, func4]
 
+    def test_function_with_graph_subgraph(self):
+        # A graph with both a function and a node with a subgraph (e.g. If) must
+        # not recurse infinitely while computing function dependencies.
+        func1 = self.make_single_node_function("func1", [])
+        cond = Variable("cond")
+        out = Variable("out")
+        branch = Graph(
+            nodes=[Node("Identity", inputs=[Variable("x")], outputs=[Variable("res")])],
+            outputs=[Variable("res")],
+        )
+        if_node = Node(
+            op="If",
+            name="Test0",
+            inputs=[cond],
+            outputs=[out],
+            attrs={"then_branch": branch, "else_branch": branch},
+        )
+        graph = Graph(nodes=[if_node], functions=[func1])
+        graph.toposort()
+        assert graph.functions == [func1]
+
+    def test_function_order_with_subgraph_dep(self):
+        # A function used only inside a subgraph (e.g. an If branch) of another
+        # function must still be ordered before its user.
+        func1 = self.make_single_node_function("func1", [])
+        func2 = self.make_single_node_function("func2", [])
+        inner_out = Variable("inner_res")
+        branch = Graph(
+            nodes=[
+                Node(
+                    "func2",
+                    domain=Function.DEFAULT_DOMAIN,
+                    inputs=[func1.inputs[0]],
+                    outputs=[inner_out],
+                )
+            ],
+            outputs=[inner_out],
+        )
+        inner_if = Node(
+            op="If",
+            inputs=[Variable("cond")],
+            outputs=func1.outputs,
+            attrs={"then_branch": branch, "else_branch": branch},
+        )
+        func1.nodes = [inner_if]
+
+        graph = Graph(functions=[func1, func2])
+        graph.toposort()
+        assert graph.functions == [func2, func1]
+
+    def test_function_order_overloaded(self):
+        # Overloaded functions sharing (domain, name) must all be retained by toposort()
+        # and ordered according to their (domain, name, overload) dependencies.
+        domain = "example.local"
+        x_in = Variable("x")
+        y_in = Variable("y")
+        func_inner = Function(
+            "Op",
+            domain=domain,
+            overload="inner",
+            inputs=[x_in],
+            outputs=[y_in],
+            nodes=[Node("Identity", inputs=[x_in], outputs=[y_in])],
+        )
+
+        x_out = Variable("x")
+        y_out = Variable("y")
+        func_outer = Function(
+            "Op",
+            domain=domain,
+            overload="outer",
+            inputs=[x_out],
+            outputs=[y_out],
+            nodes=[
+                Node(
+                    "Op",
+                    domain=domain,
+                    overload="inner",
+                    inputs=[x_out],
+                    outputs=[y_out],
+                )
+            ],
+        )
+
+        x_ind = Variable("x")
+        y_ind = Variable("y")
+        func_other = Function(
+            "Op",
+            domain=domain,
+            overload="other",
+            inputs=[x_ind],
+            outputs=[y_ind],
+            nodes=[Node("Neg", inputs=[x_ind], outputs=[y_ind])],
+        )
+
+        graph = Graph(functions=[func_outer, func_other, func_inner])
+        graph.toposort()
+        assert len(graph.functions) == 3
+        assert {f.unique_id for f in graph.functions} == {
+            (domain, "Op", "inner"),
+            (domain, "Op", "outer"),
+            (domain, "Op", "other"),
+        }
+        assert graph.functions.index(func_inner) < graph.functions.index(func_outer)
+
     def test_function_circular_dep_simple(self):
         func = self.make_single_node_function("func", ["func"])
         graph = Graph(functions=[func])
@@ -1073,6 +1178,7 @@ class TestCopy(object):
             outputs=[Variable("test")],
             name="test-name",
             doc_string="test-docstring",
+            model_doc_string="test-model-docstring",
             import_domains=["fake-import-domain"],
             opset=-1,
         )
@@ -1084,8 +1190,17 @@ class TestCopy(object):
         assert new_graph.outputs == graph.outputs
         assert new_graph.name == graph.name
         assert new_graph.doc_string == graph.doc_string
+        assert new_graph.model_doc_string == graph.model_doc_string
         assert new_graph.import_domains == graph.import_domains
         assert new_graph.opset == graph.opset
+
+    def test_copy_keeps_producer_fields(self):
+        graph = Graph(producer_name="my_tool", producer_version="1.0")
+
+        new_graph = graph.copy()
+
+        assert new_graph.producer_name == "my_tool"
+        assert new_graph.producer_version == "1.0"
 
     def test_copy(self):
         def make_graph():
@@ -1806,6 +1921,54 @@ class TestFoldConstants(object):
         else:
             assert ops == ["Add"]
 
+    # For a graph like:
+    #
+    #        inp
+    #         |
+    #       Cast
+    #         |
+    #        Add
+    #       /   \
+    #    Cast   Cast
+    #     |       |
+    #   out0     out1
+    #
+    # Cast elision is only valid if every consumer of the `Add` output casts back to the
+    # original integer type. If one of them casts to a floating point type, it must keep
+    # reading the floating point result. If both cast back to the original type, both must
+    # still be connected after elision.
+    @pytest.mark.parametrize(
+        "second_cast_to, expected_ops",
+        [
+            (onnx.TensorProto.DataType.FLOAT16, ["Cast", "Add", "Cast", "Cast"]),
+            (onnx.TensorProto.DataType.INT32, ["Add", "Cast"]),
+        ],
+        ids=["float16", "int32"],
+    )
+    def test_cast_elision_multiple_output_casts(self, second_cast_to, expected_ops):
+        X = gs.Variable("X", dtype=np.int32, shape=(1,))
+        graph = Graph(inputs=[X], ir_version=10)
+        casted_x = graph.cast(X, to=onnx.TensorProto.DataType.FLOAT)
+        add_out = graph.add(casted_x, casted_x)
+        out0 = graph.cast(add_out, to=onnx.TensorProto.DataType.INT32)
+        out1 = graph.cast(add_out, to=second_cast_to)
+        out0.to_variable(dtype=np.int32, shape=(1,))
+        out1.to_variable(
+            dtype=onnx.helper.tensor_dtype_to_np_dtype(second_cast_to), shape=(1,)
+        )
+        graph.outputs = [out0, out1]
+
+        graph.fold_constants().cleanup()
+
+        assert [node.op for node in graph.nodes] == expected_ops
+        # Every input of every node must still be produced by some node or be a graph input.
+        for node in graph.nodes:
+            for inp in node.inputs:
+                assert inp.inputs or inp in graph.inputs
+        for out in graph.outputs:
+            assert out.inputs
+        onnx.checker.check_model(gs.export_onnx(graph))
+
     @pytest.mark.parametrize(
         # If layer1_num_bytes is larger than layer0_num_bytes, then it must be a multiple.
         "size_threshold, layer0_num_bytes, layer0_should_fold, layer1_num_bytes, layer1_should_fold",
@@ -2268,3 +2431,54 @@ class TestFunctionList(object):
         main_graph.functions.append(new_func)
         assert new_func in subgraph1.functions
         assert new_func in subgraph2.functions
+
+    def test_overloaded_function_copy_call_and_equality(self):
+        x = Variable("x", dtype=np.float32)
+        y = Variable("y", dtype=np.float32)
+        func_pos = Function(
+            "Unary",
+            domain="example.local",
+            overload="positive",
+            inputs=[x],
+            outputs=[y],
+            nodes=[Node("Identity", inputs=[x], outputs=[y])],
+        )
+        func_neg = Function(
+            "Unary",
+            domain="example.local",
+            overload="negative",
+            inputs=[x],
+            outputs=[y],
+            nodes=[Node("Identity", inputs=[x], outputs=[y])],
+        )
+        assert func_pos != func_neg
+        func_pos_copy = func_pos.copy()
+        assert func_pos_copy.overload == "positive"
+        assert func_pos_copy == func_pos
+
+        graph = Graph(functions=[func_pos, func_neg])
+        out = func_pos(graph, inputs=[Variable("gx", dtype=np.float32)])
+        assert len(graph.nodes) == 1
+        assert graph.nodes[0].overload == "positive"
+
+        node_copy = graph.nodes[0].copy()
+        assert node_copy.overload == "positive"
+        assert node_copy == Node(
+            "Unary",
+            name=node_copy.name,
+            domain="example.local",
+            overload="positive",
+        )
+        assert node_copy != Node(
+            "Unary",
+            name=node_copy.name,
+            domain="example.local",
+            overload="negative",
+        )
+
+        graph_copy = graph.copy()
+        assert graph_copy.nodes[0].overload == "positive"
+        assert {f.unique_id for f in graph_copy.functions} == {
+            ("example.local", "Unary", "positive"),
+            ("example.local", "Unary", "negative"),
+        }

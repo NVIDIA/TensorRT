@@ -1432,8 +1432,18 @@ class CosineSimilarityCompareFunc(_SingleMetricCompareFunc):
         )
 
     def _compute_metric(self, out0, out1):
-        array1_flat = util.array.ravel(comp_util.cast_up(out0))
-        array2_flat = util.array.ravel(comp_util.cast_up(out1))
+        def scale_by_max_magnitude(arr):
+            # Cosine similarity does not change when a vector is scaled by a positive
+            # factor, so dividing by the largest magnitude first keeps the products and
+            # squares below from overflowing to inf or underflowing to 0.
+            # Zero (and empty) vectors are left as-is.
+            if util.array.size(arr) == 0:
+                return arr
+            max_magnitude = util.array.max(util.array.abs(arr))
+            return arr / max_magnitude if max_magnitude != 0 else arr
+
+        array1_flat = scale_by_max_magnitude(util.array.ravel(comp_util.cast_up(out0)))
+        array2_flat = scale_by_max_magnitude(util.array.ravel(comp_util.cast_up(out1)))
 
         # Calculate dot product
         dot_product = util.array.sum(util.array.multiply(array1_flat, array2_flat))

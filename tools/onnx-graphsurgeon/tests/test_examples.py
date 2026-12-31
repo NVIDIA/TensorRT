@@ -123,3 +123,48 @@ def test_examples(example_dir, artifacts):
         if artifact.infer:
             assert infer_model(artifact_path)
         os.remove(artifact_path)
+
+
+def test_dynamic_batch_size_example_runs_with_any_batch_size():
+    example_dir = os.path.join(EXAMPLES_ROOT, "10_dynamic_batch_size")
+    for command in load_commands_from_readme(os.path.join(example_dir, "README.md")):
+        assert (
+            sp.run(
+                ["bash", "-c", command], cwd=example_dir, env={"PYTHONPATH": ROOT_DIR}
+            ).returncode
+            == 0
+        )
+
+    try:
+        model = onnx.load(os.path.join(example_dir, "dynamic.onnx"))
+        graph = gs.import_onnx(model)
+
+        # No tensor may keep the static batch size of the original model.
+        for tensor in graph.tensors().values():
+            if isinstance(tensor, gs.Variable) and tensor.shape is not None:
+                assert misc.is_dynamic_dimension(tensor.shape[0]), tensor
+        assert [out.shape for out in graph.outputs] == [["N", 10]]
+
+        sess = onnxruntime.InferenceSession(
+            model.SerializeToString(), providers=["CPUExecutionProvider"]
+        )
+        inp, out = sess.get_inputs()[0], sess.get_outputs()[0]
+        for batch in [1, 2, 5]:
+            feed = np.ones((batch, 3, 28, 28), dtype=np.float32)
+            expected_shape = [
+                batch if isinstance(dim, str) else dim for dim in out.shape
+            ]
+            # Bind an output buffer of the declared shape, as a caller relying on it would.
+            result = np.empty(expected_shape, dtype=np.float32)
+            binding = sess.io_binding()
+            binding.bind_cpu_input(inp.name, feed)
+            binding.bind_output(
+                out.name, "cpu", 0, np.float32, result.shape, result.ctypes.data
+            )
+            sess.run_with_iobinding(binding)
+            assert np.all(result == 3 * 3 * 3 * 26 * 26 * 32)
+    finally:
+        for name in ["model.onnx", "dynamic.onnx"]:
+            path = os.path.join(example_dir, name)
+            if os.path.exists(path):
+                os.remove(path)
