@@ -20,6 +20,9 @@ Dates are in YYYY-MM-DD format.
   data path, such as the weights of the original model, when saving to a different directory. An
   existing external data file next to the saved model is now overwritten instead of appended to,
   unless the model still refers to data in it that was not loaded.
+- Fixed `surgeon prune` and `inspect sparsity` using the wrong weight axis when the weight reaches a
+  `Conv`, `MatMul` or `Gemm` through a `Transpose` whose permutation is not its own inverse, such as
+  an `HWIO` kernel transposed to `OIHW`.
 
 
 ## v0.53.9 (2026-11-16)

@@ -19,7 +19,7 @@ import numpy as np
 import onnx
 import pytest
 
-from polygraphy.tools.sparse import PruneInfo, process_tensor
+from polygraphy.tools.sparse import PruneInfo, SparsityPruner, process_tensor
 
 BF16_TWO = 0x4000  # 2.0 in BF16. Its low byte is zero, but the value is not.
 
@@ -127,3 +127,49 @@ class TestBF16SparsityPrune:
         bits = np.moveaxis(read_bf16_bits(pruned).reshape(dims), axis, -1)
         assert np.all(bits[..., 0::2] == 0)
         assert np.all(bits[..., 1::2] == BF16_TWO)
+
+
+def make_transposed_conv_model(weights):
+    """A Conv whose HWIO weight initializer is transposed to OIHW."""
+    kernel_h, kernel_w, in_channels, out_channels = weights.shape
+    graph = onnx.helper.make_graph(
+        [
+            onnx.helper.make_node("Transpose", ["w"], ["w_oihw"], perm=[3, 2, 0, 1]),
+            onnx.helper.make_node("Conv", ["x", "w_oihw"], ["y"]),
+        ],
+        "transposed_conv",
+        [
+            onnx.helper.make_tensor_value_info(
+                "x", onnx.TensorProto.FLOAT, [1, in_channels, 8, 8]
+            )
+        ],
+        [
+            onnx.helper.make_tensor_value_info(
+                "y",
+                onnx.TensorProto.FLOAT,
+                [1, out_channels, 9 - kernel_h, 9 - kernel_w],
+            )
+        ],
+        initializer=[onnx.numpy_helper.from_array(weights, "w")],
+    )
+    return onnx.helper.make_model(graph)
+
+
+class TestSparsityThroughTranspose:
+    DIMS = (3, 3, 8, 12)  # HWIO
+    INPUT_CHANNEL_AXIS = 2
+
+    def test_prune_follows_input_channels(self):
+        model = make_transposed_conv_model(np.ones(self.DIMS, dtype=np.float32))
+        pruned = SparsityPruner(model).prune()
+
+        weights = onnx.numpy_helper.to_array(pruned.graph.initializer[0])
+        groups = np.moveaxis(weights, self.INPUT_CHANNEL_AXIS, -1).reshape(-1, 4)
+        assert np.all(np.count_nonzero(groups == 0, axis=1) == 2)
+
+    @pytest.mark.parametrize("sparse_axis, is_sparse", [(2, True), (3, False)])
+    def test_check_follows_input_channels(self, sparse_axis, is_sparse):
+        weights = make_2_4_sparse(self.DIMS, sparse_axis)
+        pruner = SparsityPruner(make_transposed_conv_model(weights))
+        pruner.check()
+        assert ("w" in pruner.sparse_tensors) == is_sparse
