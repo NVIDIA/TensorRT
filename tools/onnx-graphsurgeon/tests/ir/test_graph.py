@@ -878,6 +878,61 @@ class TestToposort(object):
         graph.toposort()
         assert graph.functions == [func2, func1]
 
+    def test_function_order_overloaded(self):
+        # Overloaded functions sharing (domain, name) must all be retained by toposort()
+        # and ordered according to their (domain, name, overload) dependencies.
+        domain = "example.local"
+        x_in = Variable("x")
+        y_in = Variable("y")
+        func_inner = Function(
+            "Op",
+            domain=domain,
+            overload="inner",
+            inputs=[x_in],
+            outputs=[y_in],
+            nodes=[Node("Identity", inputs=[x_in], outputs=[y_in])],
+        )
+
+        x_out = Variable("x")
+        y_out = Variable("y")
+        func_outer = Function(
+            "Op",
+            domain=domain,
+            overload="outer",
+            inputs=[x_out],
+            outputs=[y_out],
+            nodes=[
+                Node(
+                    "Op",
+                    domain=domain,
+                    overload="inner",
+                    inputs=[x_out],
+                    outputs=[y_out],
+                )
+            ],
+        )
+
+        x_ind = Variable("x")
+        y_ind = Variable("y")
+        func_other = Function(
+            "Op",
+            domain=domain,
+            overload="other",
+            inputs=[x_ind],
+            outputs=[y_ind],
+            nodes=[Node("Neg", inputs=[x_ind], outputs=[y_ind])],
+        )
+
+        graph = Graph(functions=[func_outer, func_other, func_inner])
+        graph.toposort()
+        assert len(graph.functions) == 3
+        assert {f.unique_id for f in graph.functions} == {
+            (domain, "Op", "inner"),
+            (domain, "Op", "outer"),
+            (domain, "Op", "other"),
+        }
+        assert graph.functions.index(func_inner) < graph.functions.index(func_outer)
+
     def test_function_circular_dep_simple(self):
         func = self.make_single_node_function("func", ["func"])
         graph = Graph(functions=[func])
@@ -2357,3 +2412,54 @@ class TestFunctionList(object):
         main_graph.functions.append(new_func)
         assert new_func in subgraph1.functions
         assert new_func in subgraph2.functions
+
+    def test_overloaded_function_copy_call_and_equality(self):
+        x = Variable("x", dtype=np.float32)
+        y = Variable("y", dtype=np.float32)
+        func_pos = Function(
+            "Unary",
+            domain="example.local",
+            overload="positive",
+            inputs=[x],
+            outputs=[y],
+            nodes=[Node("Identity", inputs=[x], outputs=[y])],
+        )
+        func_neg = Function(
+            "Unary",
+            domain="example.local",
+            overload="negative",
+            inputs=[x],
+            outputs=[y],
+            nodes=[Node("Identity", inputs=[x], outputs=[y])],
+        )
+        assert func_pos != func_neg
+        func_pos_copy = func_pos.copy()
+        assert func_pos_copy.overload == "positive"
+        assert func_pos_copy == func_pos
+
+        graph = Graph(functions=[func_pos, func_neg])
+        out = func_pos(graph, inputs=[Variable("gx", dtype=np.float32)])
+        assert len(graph.nodes) == 1
+        assert graph.nodes[0].overload == "positive"
+
+        node_copy = graph.nodes[0].copy()
+        assert node_copy.overload == "positive"
+        assert node_copy == Node(
+            "Unary",
+            name=node_copy.name,
+            domain="example.local",
+            overload="positive",
+        )
+        assert node_copy != Node(
+            "Unary",
+            name=node_copy.name,
+            domain="example.local",
+            overload="negative",
+        )
+
+        graph_copy = graph.copy()
+        assert graph_copy.nodes[0].overload == "positive"
+        assert {f.unique_id for f in graph_copy.functions} == {
+            ("example.local", "Unary", "positive"),
+            ("example.local", "Unary", "negative"),
+        }

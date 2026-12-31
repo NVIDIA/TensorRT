@@ -23,6 +23,7 @@ from unittest import mock
 import ml_dtypes
 import numpy as np
 import onnx
+import onnx.inliner
 import onnx.numpy_helper
 import pytest
 from numpy.typing import DTypeLike, NDArray
@@ -43,7 +44,9 @@ from onnx_graphsurgeon.exporters.onnx_exporter import (
     constant_to_onnx_tensor,
     export_onnx,
 )
-from onnx_graphsurgeon.importers.onnx_importer import OnnxImporter
+import onnxruntime as ort
+
+from onnx_graphsurgeon.importers.onnx_importer import OnnxImporter, import_onnx
 from onnx_graphsurgeon.ir.function import Function
 from onnx_graphsurgeon.ir.graph import Graph
 from onnx_graphsurgeon.ir.node import Node
@@ -487,9 +490,10 @@ class TestOnnxExporter(object):
     @pytest.mark.parametrize(
         "model", [ext_weights(), sparse_nnz_model()], ids=lambda model: str(model)
     )
-    def test_export_graph_does_not_pass_initializers_to_make_graph(self, model):
-        # `onnx.helper.make_graph` adds initializers with `extend()`, which serializes each one and
-        # fails for tensors >2 GiB. Initializers must instead be copied in individually. See issue #4899.
+    def test_export_graph_does_not_pass_nodes_or_initializers_to_make_graph(self, model):
+        # `onnx.helper.make_graph` adds nodes and initializers with `extend()`, which serializes each one
+        # and fails for tensors >2 GiB (including tensors in node attributes). They must instead be copied
+        # in individually. See issue #4899.
         graph = OnnxImporter.import_graph(model.load().graph)
 
         with mock.patch.object(
@@ -498,9 +502,87 @@ class TestOnnxExporter(object):
             onnx_graph = OnnxExporter.export_graph(graph)
 
         _, kwargs = make_graph.call_args
+        assert not kwargs.get("nodes")
         assert not kwargs.get("initializer")
         assert not kwargs.get("sparse_initializer")
         assert onnx_graph == model.load().graph
+
+    def test_export_node_does_not_extend_attributes(self):
+        # `extend()` serializes each AttributeProto, which fails for tensor attributes >2 GiB. See issue #4899.
+        value = Constant("value", np.ones((2, 3), dtype=np.float32))
+        node = Node(
+            "Constant", attrs={"value": value}, outputs=[Variable("out", dtype=np.float32)]
+        )
+        node_proto = mock.MagicMock()
+
+        with mock.patch.object(onnx.helper, "make_node", return_value=node_proto):
+            OnnxExporter.export_node(node)
+
+        node_proto.attribute.extend.assert_not_called()
+        node_proto.attribute.add.return_value.CopyFrom.assert_called_once()
+        (attr,), _ = node_proto.attribute.add.return_value.CopyFrom.call_args
+        assert attr.name == "value"
+        assert onnx.numpy_helper.to_array(attr.t).tolist() == value.values.tolist()
+
+    def test_export_function_does_not_pass_nodes_or_attribute_protos_to_make_function(self):
+        # `onnx.helper.make_function` adds nodes and attribute defaults with `extend()`. See issue #4899.
+        X = Variable("X", dtype=np.float32)
+        Y = Variable("Y", dtype=np.float32)
+        Z = Variable("Z", dtype=np.float32)
+        nodes = [
+            Node("Add", inputs=[X, Constant("c", np.ones(1, dtype=np.float32))], outputs=[Y]),
+            Node("Relu", inputs=[Y], outputs=[Z]),
+        ]
+        func = Function(
+            "F", domain="org.test", nodes=nodes, inputs=[X], outputs=[Z], attrs={"alpha": 2.0}
+        )
+
+        with mock.patch.object(
+            onnx.helper, "make_function", wraps=onnx.helper.make_function
+        ) as make_function:
+            onnx_func = OnnxExporter.export_function(func)
+
+        args, kwargs = make_function.call_args
+        assert not args[4]  # nodes
+        assert not kwargs.get("attribute_protos")
+        # The Constant input becomes a Constant node, followed by the function's own nodes.
+        assert [n.op_type for n in onnx_func.node] == ["Constant", "Add", "Relu"]
+        assert [a.name for a in onnx_func.attribute_proto] == ["alpha"]
+        assert onnx_func.attribute_proto[0].f == 2.0
+
+    def test_export_onnx_does_not_pass_functions_to_make_model(self):
+        # `onnx.helper.make_model` adds functions with `extend()`. See issue #4899.
+        fi = Variable("fi", dtype=np.float32, shape=(1,))
+        fo = Variable("fo", dtype=np.float32, shape=(1,))
+        func = Function(
+            "F",
+            domain="org.test",
+            nodes=[Node("Relu", inputs=[fi], outputs=[fo])],
+            inputs=[fi],
+            outputs=[fo],
+            opset=18,
+        )
+        x = Variable("x", dtype=np.float32, shape=(1,))
+        y = Variable("y", dtype=np.float32, shape=(1,))
+        graph = Graph(
+            nodes=[Node("F", domain="org.test", inputs=[x], outputs=[y])],
+            inputs=[x],
+            outputs=[y],
+            functions=[func],
+            opset=18,
+        )
+        unrelated = onnx.helper.make_function("other", "G", [], [], [], [])
+
+        with mock.patch.object(
+            onnx.helper, "make_model", wraps=onnx.helper.make_model
+        ) as make_model:
+            model = export_onnx(graph, functions=[unrelated])
+
+        _, kwargs = make_model.call_args
+        assert not kwargs.get("functions")
+        # As before, caller-supplied `functions` are replaced by the graph's functions.
+        assert [(f.domain, f.name) for f in model.functions] == [("org.test", "F")]
+        onnx.checker.check_model(model)
 
     def test_export_fp4_tensor(self) -> None:
         """Test a tensor can be exported when using fp4."""
@@ -561,3 +643,133 @@ class TestOnnxExporter(object):
         model = export_onnx(graph, **kwargs)
 
         assert (model.producer_name, model.producer_version) == expected
+
+    def test_export_function_and_node_overload(self) -> None:
+        x = Variable("x", dtype=np.float32)
+        y = Variable("y", dtype=np.float32)
+        func = Function(
+            "Unary",
+            domain="example.local",
+            nodes=[Node("Identity", inputs=[x], outputs=[y])],
+            inputs=[x],
+            outputs=[y],
+            opset=18,
+            overload="positive",
+        )
+        onnx_func = OnnxExporter.export_function(func)
+        assert onnx_func.overload == "positive"
+
+        func_no_overload = Function(
+            "Unary",
+            domain="example.local",
+            nodes=[Node("Identity", inputs=[x], outputs=[y])],
+            inputs=[x],
+            outputs=[y],
+            opset=18,
+        )
+        onnx_func_no_overload = OnnxExporter.export_function(func_no_overload)
+        assert not onnx_func_no_overload.HasField("overload")
+        assert onnx_func_no_overload.overload == ""
+
+        node = Node(
+            "Unary",
+            inputs=[x],
+            outputs=[y],
+            domain="example.local",
+            overload="positive",
+        )
+        onnx_node = OnnxExporter.export_node(node)
+        assert onnx_node.overload == "positive"
+
+        node_no_overload = Node(
+            "Unary", inputs=[x], outputs=[y], domain="example.local"
+        )
+        onnx_node_no_overload = OnnxExporter.export_node(node_no_overload)
+        assert not onnx_node_no_overload.HasField("overload")
+        assert onnx_node_no_overload.overload == ""
+
+    def test_roundtrip_overloaded_local_functions(self) -> None:
+        domain = "example.local"
+        opsets = [
+            onnx.helper.make_opsetid("", 18),
+            onnx.helper.make_opsetid(domain, 1),
+        ]
+        calls, functions, outputs = [], [], []
+        for i, (tag, op) in enumerate(
+            zip(("positive", "negative"), ("Identity", "Neg"))
+        ):
+            functions.append(
+                onnx.helper.make_function(
+                    domain,
+                    "Unary",
+                    ["x"],
+                    ["out"],
+                    [onnx.helper.make_node(op, ["x"], ["out"])],
+                    [opsets[0]],
+                    overload=tag,
+                )
+            )
+            output = f"y{i}"
+            outputs.append(
+                onnx.helper.make_tensor_value_info(
+                    output, onnx.TensorProto.FLOAT, [1]
+                )
+            )
+            calls.append(
+                onnx.helper.make_node(
+                    "Unary", ["x"], [output], domain=domain, overload=tag
+                )
+            )
+        graph_proto = onnx.helper.make_graph(
+            calls,
+            "roundtrip",
+            [onnx.helper.make_tensor_value_info("x", onnx.TensorProto.FLOAT, [1])],
+            outputs,
+        )
+        model = onnx.helper.make_model(
+            graph_proto, opset_imports=opsets, functions=functions, ir_version=10
+        )
+
+        def evaluate(onnx_model: onnx.ModelProto):
+            onnx.checker.check_model(onnx_model)
+            inlined = onnx.inliner.inline_local_functions(onnx_model)
+            session = ort.InferenceSession(
+                inlined.SerializeToString(), providers=["CPUExecutionProvider"]
+            )
+            return [
+                v.item()
+                for v in session.run(None, {"x": np.array([3.0], dtype=np.float32)})
+            ]
+
+        assert evaluate(model) == [3.0, -3.0]
+
+        # Direct round-trip without toposort
+        gs_graph = import_onnx(model)
+        exported_direct = export_onnx(gs_graph)
+        assert {(f.domain, f.name, f.overload) for f in exported_direct.functions} == {
+            (domain, "Unary", "positive"),
+            (domain, "Unary", "negative"),
+        }
+        assert [n.overload for n in exported_direct.graph.node] == [
+            "positive",
+            "negative",
+        ]
+        assert evaluate(exported_direct) == [3.0, -3.0]
+
+        # Round-trip with toposort
+        gs_graph.toposort()
+        exported_sorted = export_onnx(gs_graph)
+        assert {(f.domain, f.name, f.overload) for f in exported_sorted.functions} == {
+            (domain, "Unary", "positive"),
+            (domain, "Unary", "negative"),
+        }
+        assert [n.overload for n in exported_sorted.graph.node] == [
+            "positive",
+            "negative",
+        ]
+        assert evaluate(exported_sorted) == [3.0, -3.0]
+
+        # Round-trip after Graph.copy() and toposort()
+        copied = gs_graph.copy().toposort()
+        exported_copied = export_onnx(copied)
+        assert evaluate(exported_copied) == [3.0, -3.0]

@@ -1,0 +1,34 @@
+# Keep the image lean and free of local state: the runtime data root is the
+# /data volume (PERFVIEW_DATA_ROOT), never the checked-out datas/ folder.
+# scripts/*.env holds credentials (DB password) and must NEVER enter a layer.
+.git
+.gitignore
+.gitmodules
+.dockerignore
+datas
+tests
+temp
+tmp
+.claude
+.pytest_cache
+scripts/*.env
+*.log
+**/__pycache__
+depends/perf-agent/.git
+**/.git
+**/*.egg-info
+depends/perf-agent/env
+depends/perf-agent/sessions
+depends/perf-agent/tmp
+depends/perf-agent/backup
+depends/perf-agent/builds
+depends/perf-agent/build
+depends/perf-agent/dist
+depends/perf-agent/metadata
+depends/perf-agent/extra_data
+depends/perf-agent/configs/*-localtest*.json
+depends/perf-agent/configs/*nodes.json
+cli/build
+cli/dist
+.env
+.env.*

@@ -1,0 +1,51 @@
+{
+   "mode": "native",
+   "description": {
+      "TensorRT Version": "10.13.3.7",
+      "Platform": "NVIDIA ThorU Linux",
+      "OS": "Ubuntu 20.04",
+      "Architecture": "aarch64"
+   },
+   "pre_definitions": [
+      "export LD_LIBRARY_PATH=/opt/TensorRT-10.13.3.7/lib:${LD_LIBRARY_PATH}"
+   ],
+   "post_definitions": [],
+   "default_options": [
+      "--profilingVerbosity=detailed",
+      "--useCudaGraph",
+      "--separateProfileRun",
+      "--noDataTransfers",
+      "--useSpinWait",
+      "--maxTactics=999",
+      "--verbose",
+      "--maxAuxStreams=0",
+      "--noTF32",
+      "--tacticSources=-CUBLAS,-CUDNN,-CUBLASLT",
+      "--staticPlugins=/opt/plugins/libcustom_plugin.so"
+   ],
+   "profiling_command": [
+      "/opt/TensorRT-10.13.3.7/bin/trtexec",
+      "--onnx={onnx_model_path}",
+      "{default_options}",
+      "{timing_cache_option}",
+      "{extra_options}"
+   ],
+   "timeout": 1800,
+   "plugin_compiler": {
+      "mode": "native",
+      "command": [
+         "/usr/local/cuda/bin/nvcc -shared -Xcompiler -fPIC -O2 -std=c++17",
+         "-I/usr/local/cuda/include",
+         "-L/usr/local/cuda/lib64",
+         "-I/opt/TensorRT-10.13.3.7/include",
+         "-L/opt/TensorRT-10.13.3.7/lib",
+         "-Idepends/cutlass/include",
+         "-Idepends/cutlass/include/cute",
+         "-Idepends/cutlass/include/cutlass",
+         "-lnvinfer",
+         "-lnvinfer_plugin",
+         "-gencode arch=compute_101a,code=sm_101a",
+         "{input_file} -o {output_file}"
+      ]
+   }
+}

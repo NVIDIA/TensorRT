@@ -22,6 +22,7 @@ from onnx_models import identity_model
 
 import tempfile
 import onnx
+import pytest
 
 
 class TestApi(object):
@@ -46,3 +47,30 @@ class TestApi(object):
 
         exported_model = gs.export_onnx(graph)
         assert exported_model.doc_string == "model doc string"
+
+
+@pytest.mark.parametrize(
+    "make_value_info",
+    [onnx.helper.make_tensor_value_info, onnx.helper.make_sparse_tensor_value_info],
+    ids=["dense", "sparse"],
+)
+@pytest.mark.parametrize(
+    "shape", [[2, 2], ["batch", None, 0], []], ids=["fixed", "partial", "scalar"]
+)
+@pytest.mark.parametrize("copy_graph", [False, True], ids=["direct", "copy"])
+def test_graph_io_type_and_shape_round_trip(make_value_info, shape, copy_graph):
+    value_info = make_value_info("x", onnx.TensorProto.FLOAT, shape)
+    model = onnx.helper.make_model(
+        onnx.helper.make_graph([], "passthrough", [value_info], [value_info]),
+        opset_imports=[onnx.helper.make_opsetid("", 18)],
+        ir_version=10,
+    )
+
+    graph = gs.import_onnx(model)
+    if copy_graph:
+        graph = graph.copy()
+    exported = gs.export_onnx(graph)
+
+    onnx.checker.check_model(exported, full_check=True)
+    assert exported.graph.input[0].type == value_info.type
+    assert exported.graph.output[0].type == value_info.type

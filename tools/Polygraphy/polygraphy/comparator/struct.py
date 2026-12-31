@@ -159,7 +159,11 @@ class IterationResult(TypedDict(lambda: str, lambda: LazyArray)):
         return super().__getitem__(name).load()
 
     def __eq__(self, other):
-        if self.runtime != other.runtime or self.runner_name != other.runner_name:
+        if (
+            self.runtime != other.runtime
+            or self.runner_name != other.runner_name
+            or len(self) != len(other)
+        ):
             return False
 
         for key, val in self.items():
@@ -300,15 +304,6 @@ class RunResults(TypedList(lambda: tuple)):
         if isinstance(val, str) or isinstance(val, bytes):
             return val in list(self.keys())
         return val in self.lst
-
-    def __eq__(self, other):
-        for (r0, its0), (r1, its1) in zip(self.lst, other.lst):
-            if r0 != r1:
-                return False
-
-            if its0 != its1:
-                return False
-        return True
 
     def split(self):
         """

@@ -222,7 +222,10 @@ class Variable(Tensor):
 
         Note: Generally, you should only ever make a copy of a Graph.
         """
-        return Variable(self.name, self.dtype, self.shape)
+        # A Constant converted in place may have no type metadata.
+        return Variable(
+            self.name, self.dtype, self.shape, type=getattr(self, "type", "tensor_type")
+        )
 
 
 class LazyValues(object):

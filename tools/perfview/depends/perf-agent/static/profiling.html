@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<!--
+  SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+  SPDX-License-Identifier: Apache-2.0
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+  http://www.apache.org/licenses/LICENSE-2.0
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Profiling - Perf Agent</title>
+  <link rel="icon" type="image/x-icon" href="/static/favicon.ico" />
+  <style>
+    :root {
+      /* PerfView design tokens, shared with the main Perf Agent page. */
+      --bg: #ffffff;
+      --page: #f5f7fa;
+      --border: #dcdfe6;
+      --border-light: #ebeef5;
+      --text: #303133;
+      --text-regular: #606266;
+      --text-secondary: #909399;
+      --accent: #409EFF;
+      --accent-light: #ecf5ff;
+      --accent-border: #b3d8ff;
+      --success: #67C23A;
+      --warning: #E6A23C;
+      --warning-light: #fdf6ec;
+      --warning-border: #f5dab1;
+      --danger: #F56C6C;
+      --danger-light: #fef0f0;
+    }
+    [v-cloak] { display: none; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; }
+    body {
+      font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--page);
+      color: var(--text);
+      padding: 0 10px;
+    }
+    #app {
+      width: min(94%, 1480px);
+      max-width: 100%;
+      margin: 12px auto 16px;
+      background: var(--bg);
+      border: 1px solid var(--border-light);
+      border-radius: 8px;
+      box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+    }
+    .header {
+      position: sticky;
+      top: 0;
+      z-index: 5;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border-light);
+      border-radius: 8px 8px 0px 0px;
+      background: #ffffff;
+      font-weight: 600;
+    }
+    .header-main { min-width: 0; display: flex; align-items: center; gap: 8px; }
+    .header-brand { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+    .header-brand__mark { font-size: 13px; letter-spacing: -1px; color: var(--accent); }
+    .header-brand__name { font-weight: 700; }
+    .header-divider { width: 1px; height: 18px; background: var(--border); }
+    .header-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; color: var(--text-secondary); }
+    .btn {
+      font: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      padding: 7px 14px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: var(--text-regular);
+      cursor: pointer;
+      white-space: nowrap;
+      text-decoration: none;
+      display: inline-block;
+      line-height: 1.2;
+    }
+    .btn:hover { color: var(--accent); border-color: var(--accent-border); background: var(--accent-light); }
+    .btn--primary { background: var(--accent); border-color: var(--accent); color: #ffffff; }
+    .btn--primary:hover { background: #66b1ff; border-color: #66b1ff; color: #ffffff; }
+    .btn:disabled { cursor: not-allowed; opacity: 0.55; }
+    .btn--small { padding: 4px 10px; font-size: 12px; }
+    .meta { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 18px 0px; font-size: 13px; }
+    .meta-item { padding: 3px 10px; border-radius: 12px; background: var(--page); border: 1px solid var(--border-light); color: var(--text-regular); }
+    .meta-item b { color: var(--text); font-weight: 600; word-break: break-all; }
+    .notice {
+      margin: 12px 18px 0px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      line-height: 1.5;
+      border: 1px solid var(--warning-border);
+      border-left: 3px solid var(--warning);
+      background: var(--warning-light);
+      color: #7a5a20;
+    }
+    .notice--error { border-color: #fbc4c4; border-left-color: var(--danger); background: var(--danger-light); color: #99312d; }
+    .section { padding: 14px 18px 0px; }
+    .section:last-child { padding-bottom: 18px; }
+    .stats { display: grid; grid-template-columns: repeat(4, minmax(0px, 1fr)); gap: 12px; }
+    .stat { border: 1px solid var(--border-light); border-radius: 8px; padding: 12px 14px; background: #ffffff; }
+    .stat-label { font-size: 12px; color: var(--text-secondary); }
+    .stat-value { font-size: 22px; font-weight: 600; color: var(--text); margin-top: 4px; }
+    .stat-sub { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+    .row { display: flex; gap: 14px; align-items: stretch; }
+    .card { background: #ffffff; border: 1px solid var(--border-light); border-radius: 8px; display: flex; flex-direction: column; min-width: 0; }
+    .card-title { padding: 10px 14px; border-bottom: 1px solid var(--border-light); font-size: 13px; font-weight: 600; color: var(--text); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .card-title span { color: var(--text-secondary); font-weight: 400; word-break: break-all; }
+    .card-body { padding: 10px 14px; overflow: auto; }
+    .grow { flex: 1 1 0px; }
+    table.grid { border-collapse: collapse; font-size: 12.5px; width: 100%; }
+    table.grid th, table.grid td { border: 1px solid var(--border-light); padding: 5px 8px; text-align: left; vertical-align: top; }
+    table.grid th { background: var(--page); color: var(--text); font-weight: 600; white-space: nowrap; }
+    table.grid td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .tactic { word-break: break-all; color: var(--text-regular); font-family: Consolas, Menlo, monospace; font-size: 11.5px; }
+    .bars { display: flex; flex-direction: column; gap: 6px; }
+    .bar-row { display: grid; grid-template-columns: 120px minmax(0px, 1fr) 110px; align-items: center; gap: 8px; font-size: 12.5px; }
+    .bar-label { word-break: break-all; color: var(--text-regular); }
+    .bar-track { height: 14px; border-radius: 3px; background: var(--page); overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 3px; background: var(--accent); }
+    .bar-fill--nodes { background: var(--success); }
+    .bar-value { text-align: right; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+    .chart-title { font-size: 12.5px; font-weight: 600; color: var(--text); margin: 4px 0px 8px; }
+    .chart-title + .bars { margin-bottom: 14px; }
+    .trex-tools { display: flex; gap: 6px; }
+    .trex-viewport {
+      position: relative;
+      height: 560px;
+      overflow: hidden;
+      background: #ffffff;
+      touch-action: none;
+      border-radius: 0px 0px 8px 8px;
+    }
+    .trex-viewport--dragging { cursor: grabbing; }
+    /* Graph text stays selectable and copyable; dragging elsewhere pans. */
+    .trex-canvas text { cursor: text; }
+    .trex-canvas { position: absolute; left: 0px; top: 0px; transform-origin: 0px 0px; }
+    .trex-canvas svg { display: block; }
+    .trex-manual { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; height: 100%; color: var(--text-secondary); font-size: 13px; text-align: center; padding: 0px 16px; }
+    .trex-manual p { margin: 0px; }
+    .trex-hint { position: absolute; right: 10px; bottom: 8px; font-size: 11px; color: var(--text-secondary); background: rgba(255, 255, 255, 0.85); padding: 2px 6px; border-radius: 3px; pointer-events: none; }
+    .muted { color: var(--text-secondary); font-size: 13px; padding: 18px 0px; text-align: center; }
+    .files { flex: 0 0 440px; max-width: 45%; }
+    .file-list { max-height: 520px; overflow-y: auto; }
+    .file-row { display: flex; align-items: center; gap: 10px; padding: 9px 14px; border-bottom: 1px solid var(--border-light); font-size: 13px; cursor: pointer; }
+    .file-row:hover { background: var(--page); }
+    .file-row--current { background: #eaf3fe; box-shadow: inset 3px 0px 0px var(--accent); }
+    .file-name { flex: 1; min-width: 0; word-break: break-all; color: var(--text); }
+    .file-size { flex: 0 0 auto; color: var(--text-secondary); font-size: 12px; }
+    .file-kind { flex: 0 0 auto; font-size: 11px; padding: 1px 6px; border-radius: 3px; background: var(--accent-light); color: var(--accent); }
+    .file-kind--binary { background: var(--page); color: var(--text-secondary); }
+    .preview-body { height: 520px; overflow: auto; padding: 12px 14px; }
+    pre.code {
+      margin: 0px;
+      font-family: Consolas, Menlo, monospace;
+      font-size: 12.5px;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      word-break: break-all;
+      color: #2b3a4f;
+    }
+    h3 { font-size: 13px; margin: 4px 0px 6px; color: var(--text); }
+    .preview-body table.grid { width: auto; margin-bottom: 14px; }
+    @media (max-width: 980px) {
+      .row { flex-direction: column; }
+      .files { flex: 0 0 auto; max-width: none; }
+      .stats { grid-template-columns: repeat(2, minmax(0px, 1fr)); }
+    }
+  </style>
+</head>
+<body>
+  <div id="app" v-cloak>
+    <header class="header">
+      <div class="header-main">
+        <span class="header-brand">
+          <span class="header-brand__mark">◢◤</span>
+          <span class="header-brand__name">Perf Agent</span>
+        </span>
+        <span class="header-divider" aria-hidden="true"></span>
+        <span class="header-title">Profiling {{ profilingId }}</span>
+      </div>
+      <button type="button" class="btn btn--primary" :disabled="!perfviewConfigured" :title="perfviewConfigured ? 'Create a PerfView view for this profiling run' : 'PerfView is not configured for this session'" @click="openPerfView">Open in PerfView</button>
+    </header>
+
+    <div v-if="details" class="meta">
+      <span class="meta-item">Agent <b>{{ details.agent_name }}</b></span>
+      <span class="meta-item">Environment <b>{{ details.env_name }}</b></span>
+      <span v-if="details.is_subgraph_profiling != null" class="meta-item"><b>{{ details.is_subgraph_profiling ? "Subgraph" : "Full graph" }}</b></span>
+      <span v-if="details.purpose" class="meta-item">Purpose <b>{{ details.purpose }}</b></span>
+      <span class="meta-item">Folder <b>{{ details.folder }}</b></span>
+    </div>
+
+    <div v-if="!perfviewConfigured" class="notice">
+      PerfView is not configured for this session (PERFVIEW_SERVER is not set), so this profiling run cannot be opened in PerfView. Launch the session from PerfView, or export PERFVIEW_SERVER before starting the agent. Everything the run produced is shown below.
+    </div>
+    <div v-if="error" class="notice notice--error">{{ error }}</div>
+    <div v-if="summaryError" class="notice notice--error">{{ summaryError }}</div>
+    <section v-if="details && !summary && !summaryError" class="section">
+      <div class="muted">Summarizing the run...</div>
+    </section>
+
+    <!-- 1. Key numbers -->
+    <section v-if="summary" class="section">
+      <div class="stats">
+        <div class="stat">
+          <div class="stat-label">GPU latency (median)</div>
+          <div class="stat-value">{{ formatMs(summary.gpu_latency_ms) }}</div>
+          <div class="stat-sub">end-to-end, from trtexec</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Kernels</div>
+          <div class="stat-value">{{ summary.kernel_count != null ? summary.kernel_count : "-" }}</div>
+          <div class="stat-sub">{{ summary.kernels_by_type ? summary.kernels_by_type.length + " layer types" : "no layer info" }}</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Kernel time (sum)</div>
+          <div class="stat-value">{{ formatMs(summary.kernel_total_ms) }}</div>
+          <div class="stat-sub">sum of per-kernel medians</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">ONNX nodes</div>
+          <div class="stat-value">{{ summary.node_count != null ? summary.node_count : "-" }}</div>
+          <div class="stat-sub">{{ summary.nodes_by_op ? summary.nodes_by_op.length + " op types" : "no model" }}</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Top kernels | distributions -->
+    <section v-if="summary && (summary.top_kernels || summary.nodes_by_op)" class="section">
+      <div class="row">
+        <div v-if="summary.top_kernels" class="card grow">
+          <div class="card-title">Top {{ summary.top_kernels.length }} kernels <span>by median latency</span></div>
+          <div class="card-body">
+            <table class="grid">
+              <tr><th>#</th><th>Type</th><th>Kernel / tactic</th><th>Latency</th><th>Share</th><th>ONNX nodes</th></tr>
+              <tr v-for="(kernel, index) in summary.top_kernels" :key="index">
+                <td class="num">{{ index + 1 }}</td>
+                <td>{{ kernel.layer_type }}</td>
+                <td><div>{{ kernel.name }}</div><div class="tactic">{{ kernel.tactic }}</div></td>
+                <td class="num">{{ formatMs(kernel.latency_ms) }}</td>
+                <td class="num">{{ formatShare(kernel.share) }}</td>
+                <td class="num">{{ kernel.onnx_node_count }}</td>
+              </tr>
+            </table>
+          </div>
+        </div>
+        <div class="card grow">
+          <div class="card-title">Distribution</div>
+          <div class="card-body">
+            <template v-if="summary.kernels_by_type">
+              <div class="chart-title">Kernel latency by layer type</div>
+              <div class="bars">
+                <div v-for="entry in summary.kernels_by_type" :key="'k' + entry.layer_type" class="bar-row" :title="entry.count + ' kernels'">
+                  <span class="bar-label">{{ entry.layer_type }} ({{ entry.count }})</span>
+                  <span class="bar-track"><span class="bar-fill" :style="{ display: 'block', width: barWidth(entry.latency_ms, kernelTypeMax) }"></span></span>
+                  <span class="bar-value">{{ formatMs(entry.latency_ms) }}</span>
+                </div>
+              </div>
+            </template>
+            <template v-if="summary.nodes_by_op">
+              <div class="chart-title">ONNX nodes by op type</div>
+              <div class="bars">
+                <div v-for="entry in summary.nodes_by_op" :key="'n' + entry[0]" class="bar-row">
+                  <span class="bar-label">{{ entry[0] }}</span>
+                  <span class="bar-track"><span class="bar-fill bar-fill--nodes" :style="{ display: 'block', width: barWidth(entry[1], nodeOpMax) }"></span></span>
+                  <span class="bar-value">{{ entry[1] }}</span>
+                </div>
+              </div>
+            </template>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. TREx engine graph (only when PerfView's trex is importable) -->
+    <section v-if="summary && summary.trex_available" class="section">
+      <div class="card">
+        <div class="card-title">
+          TREx engine graph
+          <div class="trex-tools">
+            <template v-if="trex.svg">
+              <button type="button" class="btn btn--small" title="Zoom in" @click="trexZoomBy(1.25)">+</button>
+              <button type="button" class="btn btn--small" title="Zoom out" @click="trexZoomBy(0.8)">-</button>
+              <button type="button" class="btn btn--small" title="Fit the whole graph" @click="trexFit">Fit</button>
+              <button type="button" class="btn btn--small" title="Actual size" @click="trexActualSize">1:1</button>
+            </template>
+            <a class="btn btn--small" :href="trexUrl" :download="profilingId + '_engine.svg'">Download SVG</a>
+          </div>
+        </div>
+        <div
+          ref="trexViewport"
+          class="trex-viewport"
+          :class="{ 'trex-viewport--dragging': trex.dragging }"
+          @wheel="trexWheel"
+          @pointerdown="trexPointerDown"
+          @pointermove="trexPointerMove"
+          @pointerup="trexPointerUp"
+          @pointercancel="trexPointerUp"
+          @mousedown="trexMouseDown"
+        >
+          <div v-if="trex.loading" class="muted">Rendering the engine graph...</div>
+          <div v-else-if="!trex.svg" class="trex-manual">
+            <div v-if="trex.error" class="notice notice--error">{{ trex.error }}</div>
+            <p v-else>{{ trexManualReason }}</p>
+            <button type="button" class="btn btn--primary" @click="loadTrex">{{ trex.error ? "Retry" : "Render engine graph" }}</button>
+          </div>
+          <div
+            v-show="trex.svg"
+            ref="trexCanvas"
+            class="trex-canvas"
+            :style="{ transform: `translate(${trex.x}px, ${trex.y}px) scale(${trex.scale})` }"
+            v-html="trex.svg"
+          ></div>
+          <span v-if="trex.svg" class="trex-hint">wheel: scroll · Ctrl/⌘ + wheel: zoom · drag: pan · {{ Math.round(trex.scale * 100) }}%</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Files | preview -->
+    <section v-if="details" class="section">
+      <div class="row">
+        <div class="card files">
+          <div class="card-title">Files <span>{{ details.files.length }}</span></div>
+          <div class="file-list">
+            <div
+              v-for="file in details.files"
+              :key="file.path"
+              class="file-row"
+              :class="{ 'file-row--current': selected && selected.path === file.path }"
+              @click="selectFile(file)"
+            >
+              <span class="file-name">{{ file.path }}</span>
+              <span class="file-kind" :class="{ 'file-kind--binary': file.kind === 'binary' }">{{ file.kind }}</span>
+              <span class="file-size">{{ formatSize(file.size) }}</span>
+              <a class="btn btn--small" :href="file.download_url" :download="baseName(file.path)" @click.stop>Download</a>
+            </div>
+          </div>
+        </div>
+
+        <div class="card grow">
+          <div class="card-title">Preview <span>{{ selected ? selected.path : "" }}</span></div>
+          <div class="preview-body">
+            <div v-if="!selected" class="muted">Select a file to preview it.</div>
+            <div v-else-if="previewLoading" class="muted">Loading...</div>
+            <div v-else-if="previewError" class="notice notice--error" style="margin: 0px;">{{ previewError }}</div>
+            <template v-else-if="preview">
+              <template v-if="preview.kind === 'onnx'">
+                <h3>Model</h3>
+                <table class="grid">
+                  <tr><th>Nodes</th><td>{{ preview.summary.node_count }}</td></tr>
+                  <tr><th>Initializers</th><td>{{ preview.summary.initializer_count }}</td></tr>
+                  <tr><th>IR / opsets</th><td>{{ preview.summary.ir_version }} / {{ preview.summary.opsets.join(", ") }}</td></tr>
+                  <tr v-if="preview.summary.producer"><th>Producer</th><td>{{ preview.summary.producer }}</td></tr>
+                  <tr v-for="weights in preview.summary.external_weights" :key="weights.file">
+                    <th>Weights file</th><td>{{ weights.file }} - {{ weights.present ? "present" : "removed after profiling to save space. This model.onnx keeps only the graph (enough for PerfView export and the node statistics); start the agent with --save-intermediate-models to keep the weights too." }}</td>
+                  </tr>
+                </table>
+                <h3>Inputs</h3>
+                <table class="grid">
+                  <tr><th>Name</th><th>Type</th><th>Shape</th></tr>
+                  <tr v-for="item in preview.summary.inputs" :key="'i' + item.name"><td>{{ item.name }}</td><td>{{ item.dtype }}</td><td>[{{ item.shape.join(", ") }}]</td></tr>
+                </table>
+                <h3>Outputs</h3>
+                <table class="grid">
+                  <tr><th>Name</th><th>Type</th><th>Shape</th></tr>
+                  <tr v-for="item in preview.summary.outputs" :key="'o' + item.name"><td>{{ item.name }}</td><td>{{ item.dtype }}</td><td>[{{ item.shape.join(", ") }}]</td></tr>
+                </table>
+                <h3>Operators</h3>
+                <table class="grid">
+                  <tr><th>Op type</th><th>Count</th></tr>
+                  <tr v-for="entry in preview.summary.op_histogram" :key="entry[0]"><td>{{ entry[0] }}</td><td>{{ entry[1] }}</td></tr>
+                </table>
+              </template>
+              <div v-else-if="preview.kind === 'binary'" class="muted">
+                Binary file ({{ formatSize(preview.size) }}) - no preview. Use Download to save it.
+                <div v-if="preview.error">{{ preview.error }}</div>
+              </div>
+              <template v-else>
+                <div v-if="preview.truncated" class="notice" style="margin: 0px 0px 10px 0px;">Showing the first {{ formatSize(previewLimit) }} characters of {{ formatSize(preview.size) }}; download the file for the rest.</div>
+                <pre class="code">{{ preview.content }}</pre>
+              </template>
+            </template>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="/static/depends/js/vue.global.prod.js"></script>
+  <script>
+    const PREVIEW_LIMIT = 200000;
+    const TREX_MIN_SCALE = 0.02;
+    const TREX_MAX_SCALE = 8;
+    // Wheel zoom step per pixel of wheel delta, as in PerfView's ONNX viewer
+    // (finer on macOS, whose trackpads send many small deltas).
+    const TREX_WHEEL_STEP = /Mac/i.test(navigator.platform || navigator.userAgent) ? 0.005 : 0.001;
+
+    Vue.createApp({
+      data() {
+        return {
+          profilingId: decodeURIComponent(window.location.pathname.split("/").filter(Boolean).pop() || ""),
+          details: null,
+          error: "",
+          summary: null,
+          summaryError: "",
+          perfviewConfigured: true,
+          selected: null,
+          preview: null,
+          previewLoading: false,
+          previewError: "",
+          previewLimit: PREVIEW_LIMIT,
+          // Sequence number of the newest preview request; an older response
+          // arriving late must not overwrite a newer selection.
+          previewRequest: 0,
+          // TREx viewer: SVG text plus the pan/zoom transform of its canvas.
+          trex: { svg: "", loading: false, error: "", x: 0, y: 0, scale: 1, width: 0, height: 0, dragging: false, lastX: 0, lastY: 0, pointerId: null },
+        };
+      },
+      computed: {
+        /**
+         * URL of the TREx engine graph SVG.
+         * @returns {string} The endpoint URL.
+         */
+        trexUrl() {
+          return `/api/profilings/${encodeURIComponent(this.profilingId)}/trex.svg`;
+        },
+        /**
+         * Largest per-type kernel latency (bar chart scale).
+         * @returns {number} Max latency in ms (0 when none).
+         */
+        kernelTypeMax() {
+          return Math.max(0, ...((this.summary && this.summary.kernels_by_type) || []).map((entry) => entry.latency_ms || 0));
+        },
+        /**
+         * Why the TREx graph waits for a click instead of rendering on its own.
+         * @returns {string} One sentence for the manual-render placeholder.
+         */
+        trexManualReason() {
+          const summary = this.summary || {};
+          if (!summary.trex_auto_render_max_nodes) return "Automatic rendering is off (PERF_AGENT_TREX_AUTO_RENDER_MAX_NODES=0).";
+          if (summary.node_count == null) return "The ONNX node count of this run is unknown, so the graph is not rendered automatically.";
+          return `This model has ${summary.node_count} ONNX nodes, above the automatic rendering limit of ${summary.trex_auto_render_max_nodes}; rendering may take a while.`;
+        },
+        /**
+         * Largest per-op node count (bar chart scale).
+         * @returns {number} Max count (0 when none).
+         */
+        nodeOpMax() {
+          return Math.max(0, ...((this.summary && this.summary.nodes_by_op) || []).map((entry) => entry[1]));
+        },
+      },
+      methods: {
+        /**
+         * Load the run details, its summary and the PerfView configuration;
+         * preview the console log and render the TREx graph when available.
+         * @returns {Promise<void>}
+         */
+        async load() {
+          document.title = `Profiling ${this.profilingId} - Perf Agent`;
+          const id = encodeURIComponent(this.profilingId);
+          try {
+            const configured = await fetch("/api/perfview/configured");
+            if (configured.ok) this.perfviewConfigured = !!(await configured.json()).configured;
+          } catch (error) {
+            this.perfviewConfigured = false;
+          }
+          try {
+            const response = await fetch(`/api/profilings/${id}`);
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
+            this.details = data;
+            const first = data.files.find((file) => file.path === "console.log") || data.files[0];
+            if (first) this.selectFile(first);
+          } catch (error) {
+            this.error = `Failed to load profiling ${this.profilingId}: ${error instanceof Error ? error.message : error}`;
+            return;
+          }
+          try {
+            const response = await fetch(`/api/profilings/${id}/summary`);
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
+            this.summary = data;
+          } catch (error) {
+            this.summaryError = `Failed to summarize the run: ${error instanceof Error ? error.message : error}`;
+            return;
+          }
+          if (this.summary.trex_auto_render) this.loadTrex();
+        },
+        /**
+         * Fetch the TREx SVG and show it at its natural size (1:1).
+         * @returns {Promise<void>}
+         */
+        async loadTrex() {
+          this.trex.loading = true;
+          this.trex.error = "";
+          try {
+            const response = await fetch(this.trexUrl);
+            if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || `HTTP ${response.status}`);
+            this.trex.svg = await response.text();
+          } catch (error) {
+            this.trex.error = `Failed to render the engine graph: ${error instanceof Error ? error.message : error}`;
+          } finally {
+            this.trex.loading = false;
+          }
+          if (!this.trex.svg) return;
+          await this.$nextTick();
+          this.trexMeasure();
+          this.trexShowTop();
+        },
+        /**
+         * Pin the SVG to its natural size (graphviz viewBox) so the canvas
+         * scale alone controls zooming.
+         * @returns {void}
+         */
+        trexMeasure() {
+          const svg = this.$refs.trexCanvas && this.$refs.trexCanvas.querySelector("svg");
+          if (!svg) return;
+          const box = (svg.getAttribute("viewBox") || "").split(/[\s,]+/).map(Number);
+          const width = box.length === 4 && box[2] > 0 ? box[2] : parseFloat(svg.getAttribute("width")) || 1000;
+          const height = box.length === 4 && box[3] > 0 ? box[3] : parseFloat(svg.getAttribute("height")) || 800;
+          svg.setAttribute("width", `${width}px`);
+          svg.setAttribute("height", `${height}px`);
+          this.trex.width = width;
+          this.trex.height = height;
+        },
+        /**
+         * Size of the TREx viewport in CSS pixels.
+         * @returns {{width: number, height: number}} Viewport size.
+         */
+        trexViewportSize() {
+          const viewport = this.$refs.trexViewport;
+          return { width: (viewport && viewport.clientWidth) || 1000, height: (viewport && viewport.clientHeight) || 560 };
+        },
+        /**
+         * Set the zoom so that the content point under (cx, cy) stays put.
+         * @param {number} scale - Requested scale (clamped).
+         * @param {number} cx - Anchor x in viewport pixels.
+         * @param {number} cy - Anchor y in viewport pixels.
+         * @returns {void}
+         */
+        trexZoomTo(scale, cx, cy) {
+          const next = Math.min(TREX_MAX_SCALE, Math.max(TREX_MIN_SCALE, scale));
+          const ratio = next / this.trex.scale;
+          this.trex.x = cx - (cx - this.trex.x) * ratio;
+          this.trex.y = cy - (cy - this.trex.y) * ratio;
+          this.trex.scale = next;
+        },
+        /**
+         * Zoom by a factor around the viewport center (toolbar buttons).
+         * @param {number} factor - Multiplier for the current scale.
+         * @returns {void}
+         */
+        trexZoomBy(factor) {
+          const size = this.trexViewportSize();
+          this.trexZoomTo(this.trex.scale * factor, size.width / 2, size.height / 2);
+        },
+        /**
+         * Wheel over the graph. Ctrl/Cmd + wheel (and trackpad pinch, which
+         * browsers report as Ctrl + wheel) zooms around the cursor with
+         * PerfView's ONNX viewer step: the scale changes by TREX_WHEEL_STEP
+         * per pixel of wheel delta. A plain wheel scrolls the graph; once the
+         * graph cannot move further that way, the event is left alone so the
+         * page scrolls instead.
+         * @param {WheelEvent} event - The wheel event.
+         * @returns {void}
+         */
+        trexWheel(event) {
+          if (!this.trex.svg) return;
+          const size = this.trexViewportSize();
+          // Line deltas count as 33 pixels, page deltas as one viewport.
+          const unit = event.deltaMode === 1 ? 33 : event.deltaMode === 2 ? size.height : 1;
+          if (event.ctrlKey || event.metaKey) {
+            event.preventDefault();
+            const rect = this.$refs.trexViewport.getBoundingClientRect();
+            this.trexZoomTo(this.trex.scale - TREX_WHEEL_STEP * event.deltaY * unit, event.clientX - rect.left, event.clientY - rect.top);
+            return;
+          }
+          const x = this.trexScrollAxis(this.trex.x, -event.deltaX * unit, size.width, this.trex.width * this.trex.scale);
+          const y = this.trexScrollAxis(this.trex.y, -event.deltaY * unit, size.height, this.trex.height * this.trex.scale);
+          if (x === this.trex.x && y === this.trex.y) return;
+          event.preventDefault();
+          this.trex.x = x;
+          this.trex.y = y;
+        },
+        /**
+         * Scroll one axis of the canvas offset, stopping where the graph's
+         * edge meets the viewport's edge. An offset already beyond that
+         * range (after a drag) is kept, never snapped back.
+         * @param {number} offset - Current canvas offset on this axis.
+         * @param {number} delta - Requested change of the offset.
+         * @param {number} viewport - Viewport length on this axis.
+         * @param {number} content - Scaled graph length on this axis.
+         * @returns {number} The new offset.
+         */
+        trexScrollAxis(offset, delta, viewport, content) {
+          const low = Math.min(offset, viewport - content, 0);
+          const high = Math.max(offset, 0, viewport - content);
+          return Math.min(high, Math.max(low, offset + delta));
+        },
+        /**
+         * Show the graph at its natural size (1:1), its top edge at the top
+         * of the viewport and centered horizontally.
+         * @returns {void}
+         */
+        trexShowTop() {
+          const size = this.trexViewportSize();
+          this.trex.scale = 1;
+          this.trex.x = (size.width - this.trex.width) / 2;
+          this.trex.y = 0;
+        },
+        /**
+         * Show the whole graph, centered.
+         * @returns {void}
+         */
+        trexFit() {
+          if (!this.trex.width) return;
+          const size = this.trexViewportSize();
+          const scale = Math.min(TREX_MAX_SCALE, Math.max(TREX_MIN_SCALE, 0.95 * Math.min(size.width / this.trex.width, size.height / this.trex.height)));
+          this.trex.scale = scale;
+          this.trex.x = (size.width - this.trex.width * scale) / 2;
+          this.trex.y = (size.height - this.trex.height * scale) / 2;
+        },
+        /**
+         * Show the graph at its natural size, keeping the viewport center.
+         * @returns {void}
+         */
+        trexActualSize() {
+          const size = this.trexViewportSize();
+          this.trexZoomTo(1, size.width / 2, size.height / 2);
+        },
+        /**
+         * Whether a pointer event happened on text of the graph.
+         * @param {Event} event - A pointer/mouse event inside the viewport.
+         * @returns {boolean} True when the target is (inside) an SVG text.
+         */
+        trexOnText(event) {
+          return Boolean(event.target && event.target.closest && event.target.closest(".trex-canvas text"));
+        },
+        /**
+         * Keep a pan drag from starting a text selection or a native drag;
+         * presses on graph text keep their default (select / copy).
+         * @param {MouseEvent} event - The mousedown event.
+         * @returns {void}
+         */
+        trexMouseDown(event) {
+          if (this.trex.svg && !this.trexOnText(event)) event.preventDefault();
+        },
+        /**
+         * Start panning (left button / touch / pen) unless the press is on graph
+         * text, which keeps the browser's own text selection.
+         * @param {PointerEvent} event - The pointerdown event.
+         * @returns {void}
+         */
+        trexPointerDown(event) {
+          if (!this.trex.svg || event.button !== 0 || this.trexOnText(event)) return;
+          this.trex.dragging = true;
+          this.trex.pointerId = event.pointerId;
+          this.trex.lastX = event.clientX;
+          this.trex.lastY = event.clientY;
+          if (event.currentTarget.setPointerCapture) event.currentTarget.setPointerCapture(event.pointerId);
+        },
+        /**
+         * Pan with the pointer while dragging.
+         * @param {PointerEvent} event - The pointermove event.
+         * @returns {void}
+         */
+        trexPointerMove(event) {
+          if (!this.trex.dragging || event.pointerId !== this.trex.pointerId) return;
+          this.trex.x += event.clientX - this.trex.lastX;
+          this.trex.y += event.clientY - this.trex.lastY;
+          this.trex.lastX = event.clientX;
+          this.trex.lastY = event.clientY;
+        },
+        /**
+         * Stop panning.
+         * @param {PointerEvent} event - The pointerup/pointercancel event.
+         * @returns {void}
+         */
+        trexPointerUp(event) {
+          if (event.pointerId !== this.trex.pointerId) return;
+          this.trex.dragging = false;
+          this.trex.pointerId = null;
+        },
+        /**
+         * Show one file in the preview pane.
+         * @param {Object} file - Entry of the file list.
+         * @returns {Promise<void>}
+         */
+        async selectFile(file) {
+          const request = ++this.previewRequest;
+          this.selected = file;
+          this.preview = null;
+          this.previewError = "";
+          this.previewLoading = true;
+          try {
+            const url = `/api/profilings/${encodeURIComponent(this.profilingId)}/preview?path=${encodeURIComponent(file.path)}`;
+            const response = await fetch(url);
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
+            if (request === this.previewRequest) this.preview = data;
+          } catch (error) {
+            if (request === this.previewRequest) this.previewError = `Failed to preview ${file.path}: ${error instanceof Error ? error.message : error}`;
+          } finally {
+            if (request === this.previewRequest) this.previewLoading = false;
+          }
+        },
+        /**
+         * Open the run in PerfView (the server creates the view and redirects).
+         * @returns {void}
+         */
+        openPerfView() {
+          if (!this.perfviewConfigured) return;
+          window.open(`/api/perfview/profilings/${encodeURIComponent(this.profilingId)}`, "_blank");
+        },
+        /**
+         * Width of one bar relative to the chart maximum.
+         * @param {number} value - Bar value.
+         * @param {number} max - Chart maximum.
+         * @returns {string} CSS percentage (at least 1% for non-zero values).
+         */
+        barWidth(value, max) {
+          if (!(max > 0) || !(value > 0)) return "0%";
+          return `${Math.max(1, (100 * value) / max).toFixed(2)}%`;
+        },
+        /**
+         * Milliseconds for display.
+         * @param {?number} value - Latency in ms.
+         * @returns {string} "0.123 ms", or a dash when unknown.
+         */
+        formatMs(value) {
+          return Number.isFinite(value) ? `${Number(value).toFixed(3)} ms` : "-";
+        },
+        /**
+         * A 0..1 share as a percentage.
+         * @param {?number} share - The share.
+         * @returns {string} "12.3%", or a dash when unknown.
+         */
+        formatShare(share) {
+          return Number.isFinite(share) ? `${(100 * share).toFixed(1)}%` : "-";
+        },
+        /**
+         * Human-readable byte size.
+         * @param {number} bytes - Size in bytes.
+         * @returns {string} e.g. "1.2 MB".
+         */
+        formatSize(bytes) {
+          if (!Number.isFinite(bytes)) return "-";
+          const units = ["B", "KB", "MB", "GB"];
+          let value = bytes;
+          let unit = 0;
+          while (value >= 1024 && unit < units.length - 1) {
+            value /= 1024;
+            unit += 1;
+          }
+          return unit === 0 ? `${value} B` : `${value.toFixed(1)} ${units[unit]}`;
+        },
+        /**
+         * Last path component, used as the download file name.
+         * @param {string} path - Relative file path.
+         * @returns {string} The file name.
+         */
+        baseName(path) {
+          return String(path).split("/").pop();
+        },
+      },
+      mounted() {
+        this.load();
+      },
+    }).mount("#app");
+  </script>
+</body>
+</html>

@@ -1,0 +1,62 @@
+/*
+ * SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+/*
+ * PerfView shared page theme: the common design language of the entry pages
+ * (home, views list, create view). Element-UI pages include this after
+ * element-ui.css so the overrides below win.
+ *
+ * Tokens: background #f5f7fa, text #303133 / #606266 / muted #909399,
+ * accent #409EFF, success #67c23a, card border #ebeef5, radius 8px.
+ */
+body{margin: 0; background: #f5f7fa;}
+#addition-ui{padding: 24px; max-width: 1500px; margin: 0 auto; font-family: Helvetica, Arial, sans-serif;}
+
+/* Page header: brand mark + "PerfView / <page>" + subtitle, actions on the right. */
+.page-header{display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px;}
+.page-title{display: flex; align-items: center; font-size: 20px; font-weight: 600; color: #303133;}
+.brand-mark{display: inline-flex; align-items: center; justify-content: center; flex: none;
+            width: 34px; height: 34px; margin-right: 10px; border-radius: 8px;
+            background: linear-gradient(135deg, #409EFF, #2f6fe4); color: #fff; font-size: 18px;}
+/* The brand mark + "PerfView" link back to the home page. */
+.brand-link{display: inline-flex; align-items: center; color: inherit;
+            text-decoration: none; cursor: pointer;}
+.brand-link:hover{color: #409EFF;}
+.page-title .divider{margin: 0 8px; color: #c0c4cc; font-weight: 400;}
+.page-title .sub{font-size: 13px; font-weight: 400; color: #909399; margin-left: 12px;}
+
+/* Cards. */
+.box-card{margin-bottom: 20px; border-radius: 8px;}
+.el-card__header{padding: 14px 20px;}
+.el-card__body{padding: 20px;}
+.card-header-line{display: flex; align-items: center;}
+.card-title{font-size: 16px; font-weight: 600; color: #303133;}
+.card-title i{color: #409EFF; margin-right: 6px;}
+.card-sub{font-size: 12px; color: #909399; margin-left: 10px; flex: 1;}
+
+/* Dialogs. */
+.el-dialog{border-radius: 8px;}
+.el-dialog__header{padding: 16px 20px 8px 20px;}
+.el-dialog__body{padding: 16px 20px;}
+.dlg-title{display: flex; align-items: center; font-size: 16px; font-weight: 600; color: #303133;}
+.dlg-title i{color: #409EFF; margin-right: 8px; font-size: 18px;}
+.dlg-sub{font-size: 12px; color: #909399; margin-top: 4px;}
+.dlg-footer{text-align: right; margin-top: 14px;}
+
+/* Forms inside dialogs. */
+.el-form-item{margin-bottom: 14px;}
+.el-form-item:last-child{margin-bottom: 0;}

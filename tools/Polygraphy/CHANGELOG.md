@@ -5,11 +5,21 @@ Dates are in YYYY-MM-DD format.
 
 ## vNext
 ### Fixed
+- Fixed `DataLoader` replacing fixed NumPy integer dimensions with default dimensions
+  when generating inputs.
 - Fixed `util.array.pad` padding PyTorch tensors on the wrong side of each axis. The pre and post
   padding amounts were swapped, so a tensor padded at the end of an axis was padded at the start.
 - Fixed `RunResults.update()` raising `TypeError: list indices must be integers or slices, not str`
   when merging run results with named runners, e.g. when combining results loaded from two saved
   output files. Named runners are now added or replaced as documented.
+- Clarified the warning for runs with different iteration counts to show how many iterations
+  the accuracy result covers.
+- Fixed `RunResults` and `IterationResult` equality treating results with missing runners or
+  outputs as equal.
+- Fixed `SaveOnnx` deleting a file in the current directory that had the same name as the external
+  data path, such as the weights of the original model, when saving to a different directory. An
+  existing external data file next to the saved model is now overwritten instead of appended to,
+  unless the model still refers to data in it that was not loaded.
 
 
 ## v0.53.9 (2026-11-16)

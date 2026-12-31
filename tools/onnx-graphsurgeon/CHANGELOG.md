@@ -9,6 +9,9 @@ Dates are in YYYY-MM-DD format.
 - Added `model_doc_string` field to `Graph` to forward the `doc_string` of the ONNX `ModelProto` during export.
 
 ### Fixed
+- Fixed local function overload tags being dropped during ONNX import, `toposort()`, and export, and when copying `Node` and `Function` instances.
+- Fixed sparse graph inputs and outputs losing their shapes during ONNX round-trips
+  and their sparse tensor type when copying a graph.
 - Fixed `SPARSE_TENSOR` attributes (e.g. the `sparse_value` of a `Constant` node) being dropped on import, which made the exported model invalid.
 - Fixed a `TypeError` when importing a model containing a local function with a `GRAPH`-typed attribute default value.
 - Fixed `RecursionError` in `Graph.toposort()` when the graph contains both a local function and a
@@ -28,6 +31,8 @@ Dates are in YYYY-MM-DD format.
 - Fixed `Graph.copy()` not copying `producer_name` and `producer_version`.
 - Fixed an `EncodeError` when exporting a graph containing an initializer larger than 2 GiB, which previously prevented
   such models from being saved with external data.
+- Fixed the same error for tensors larger than 2 GiB in node attributes (for example `Constant` nodes), local functions
+  and subgraphs.
 
 
 ## v0.6.2 (2026-05-21)

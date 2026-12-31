@@ -172,9 +172,10 @@ class Graph(object):
             for func in self.functions:
                 if func.name == name:
                     methods.append(func.__call__)
-                    method_descs.append(
-                        f'Local Function "{func.name}" with domain "{func.domain}"'
-                    )
+                    desc = f'Local Function "{func.name}" with domain "{func.domain}"'
+                    if func.overload:
+                        desc += f' and overload "{func.overload}"'
+                    method_descs.append(desc)
 
             if methods:
                 if len(methods) > 1:
@@ -594,7 +595,7 @@ class Graph(object):
                 def get_used_funcs(nodes):
                     inputs = {}
                     for node in nodes:
-                        func_id = (node.domain, node.op)
+                        func_id = (node.domain, node.op, node.overload or "")
                         if func_id in func_id_to_func:
                             inputs[func_id] = func_id_to_func[func_id]
                         # Recurse into the subgraphs of this node so that functions

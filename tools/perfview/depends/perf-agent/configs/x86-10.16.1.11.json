@@ -1,0 +1,48 @@
+{
+   "mode": "native",
+   "description": {
+      "TensorRT Version": "10.16.1.11",
+      "Platform": "X86 Linux",
+      "OS": "Ubuntu 24.04",
+      "Architecture": "x86_64"
+   },
+   "pre_definitions": [
+      "export LD_LIBRARY_PATH=/opt/TensorRT-10.16.1.11/lib:${LD_LIBRARY_PATH}"
+   ],
+   "post_definitions": [],
+   "default_options": [
+      "--profilingVerbosity=detailed",
+      "--useCudaGraph",
+      "--stronglyTyped",
+      "--separateProfileRun",
+      "--noDataTransfers",
+      "--useSpinWait",
+      "--verbose",
+      "--maxAuxStreams=0"
+   ],
+   "profiling_command": [
+      "/opt/TensorRT-10.16.1.11/bin/trtexec",
+      "--onnx={onnx_model_path}",
+      "{default_options}",
+      "{timing_cache_option}",
+      "{extra_options}"
+   ],
+   "timeout": 1800,
+   "plugin_compiler": {
+      "mode": "native",
+      "command": [
+         "/usr/local/cuda/bin/nvcc -shared -Xcompiler -fPIC -O2 -std=c++17",
+         "-I/usr/local/cuda/include",
+         "-L/usr/local/cuda/lib64",
+         "-I/opt/TensorRT-10.16.1.11/include",
+         "-L/opt/TensorRT-10.16.1.11/lib",
+         "-Idepends/cutlass/include",
+         "-Idepends/cutlass/include/cute",
+         "-Idepends/cutlass/include/cutlass",
+         "-lnvinfer",
+         "-lnvinfer_plugin",
+         "-gencode arch=compute_100,code=sm_100",
+         "{input_file} -o {output_file}"
+      ]
+   }
+}

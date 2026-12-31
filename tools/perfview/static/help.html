@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<!--
+  SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+  SPDX-License-Identifier: Apache-2.0
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+  http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+-->
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PerfView - Help</title>
+    <link rel="stylesheet" href="/static/depends/element-ui.css">
+    <link rel="stylesheet" href="/static/theme.css">
+    <link rel="icon" href="/static/favicon.jpg" sizes="32x32" />
+    <style>
+        html{scroll-behavior: smooth;}
+        .help-page{padding: 24px; max-width: 1000px; margin: 0 auto; font-family: Helvetica, Arial, sans-serif; color: #303133;}
+        .nav-btn{display: inline-block; text-decoration: none; font-size: 14px; color: #606266;
+                 border: 1px solid #dcdfe6; border-radius: 4px; padding: 9px 18px; background: #fff;
+                 transition: color .2s, border-color .2s; margin-left: 10px;}
+        .nav-btn:hover{color: #409EFF; border-color: #c6e2ff;}
+        .toc{display: flex; gap: 10px; margin-bottom: 20px;}
+        .toc a{font-size: 13px; color: #409EFF; text-decoration: none; background: #ecf5ff;
+               border: 1px solid #d9ecff; border-radius: 14px; padding: 5px 14px;}
+        .toc a:hover{background: #d9ecff;}
+        .section-card{background: #fff; border: 1px solid #ebeef5; border-radius: 8px; padding: 24px 28px; margin-bottom: 20px;}
+        .section-card h2{font-size: 18px; font-weight: 600; margin: 0 0 16px 0; color: #303133;}
+        .section-card h2 i{color: #409EFF; margin-right: 8px;}
+        .section-card h3{font-size: 14px; font-weight: 600; margin: 18px 0 8px 0; color: #303133;}
+        .section-card p, .section-card li{font-size: 13px; color: #606266; line-height: 1.8; margin: 6px 0;}
+        .section-card ul, .section-card ol{padding-left: 20px; margin: 6px 0;}
+        .section-card code{font-family: Consolas, Menlo, monospace; font-size: 12px; background: #f5f7fa;
+                           border: 1px solid #ebeef5; border-radius: 3px; padding: 1px 6px; color: #476582;}
+        pre{background: #f5f7fa; border: 1px solid #ebeef5; border-radius: 6px; padding: 12px 16px;
+            font-family: Consolas, Menlo, monospace; font-size: 12px; color: #476582;
+            overflow-x: auto; line-height: 1.7; margin: 8px 0;}
+        .kbd{display: inline-block; font-family: Consolas, Menlo, monospace; font-size: 12px;
+             background: #fff; border: 1px solid #dcdfe6; border-bottom-width: 2px; border-radius: 4px;
+             padding: 1px 7px; color: #303133; margin: 0 1px;}
+        .hotkey-grid{display: grid; grid-template-columns: 170px 1fr; gap: 6px 16px; margin: 8px 0;}
+        .hotkey-grid > div{font-size: 13px; color: #606266; line-height: 1.8;}
+        .faq-q{font-weight: 600; color: #303133; margin-top: 16px;}
+        .faq-q:first-of-type{margin-top: 0;}
+        .footer{text-align: center; color: #c0c4cc; font-size: 12px; padding: 24px 0 8px 0;}
+    </style>
+</head>
+<body>
+    <div class="help-page">
+        <div class="page-header">
+            <div class="page-title">
+                <span class="brand-mark"><i class="el-icon-data-line"></i></span>
+                PerfView<span class="divider">/</span>Help
+                <span class="sub">quick start, best practices and answers to common questions</span>
+            </div>
+            <div>
+                <a class="nav-btn" href="/">Home</a>
+                <a class="nav-btn" href="/create">Create View</a>
+                <a class="nav-btn" href="/views">All Views</a>
+            </div>
+        </div>
+
+        <div class="toc">
+            <a href="#quick-start">Quick Start</a>
+            <a href="#viewer">Viewer Essentials</a>
+            <a href="#agents">AI Agents</a>
+            <a href="#best-practices">Best Practices</a>
+            <a href="#faq">FAQ</a>
+        </div>
+
+        <div class="section-card" id="quick-start">
+            <h2><i class="el-icon-guide"></i>Quick Start</h2>
+
+            <h3>1. Create a view in the browser</h3>
+            <ol>
+                <li>Open <a href="/create">Create View</a> and attach your <code>.onnx</code> model to the required tile (click it or drag the file onto it).</li>
+                <li>Optionally attach profiling files to the Profile A tiles: <code>LayerInfo.json</code> and <code>Profile.json</code> exported by trtexec, a <code>TRTPerf.csv</code>, or a <code>DLSim.xlsx</code>.</li>
+                <li>Press <b>Open</b>, give the view a name and a folder, then confirm. The interactive graph opens in a new page once the layout is built.</li>
+            </ol>
+
+            <h3>2. Generate profiling files from a build log</h3>
+            <p>If you only have a trtexec build log, attach it to the <b>Generate from Build.log</b> tile:
+               the server parses it and fills the LayerInfo and Profile slots automatically.</p>
+
+            <h3>3. Compare two runs (A/B)</h3>
+            <p>Turn on the <b>Comparison (A/B)</b> switch in the ONNX View card header and attach the second
+               run's files to the Profile B tiles. The view then shows both profiles side by side with a
+               kernel match report.</p>
+
+            <h3>4. Use the command line instead</h3>
+            <pre>pip install perfview -U -i http://&lt;server&gt;/simple --trusted-host &lt;server&gt;
+
+# create an ONNX view
+perfview onnx model.onnx --layers layers.json --profile profile.json --name "My Model"
+
+# create a Trex (TensorRT engine) view
+perfview trex layers.json --profile profile.json --name "My Engine"
+
+# update an existing view / attach a file / download artifacts
+perfview update &lt;view_id&gt; --onnx model.onnx
+perfview upload &lt;view_id&gt; report.txt
+perfview download --view &lt;view_id&gt; --attachment</pre>
+        </div>
+
+        <div class="section-card" id="viewer">
+            <h2><i class="el-icon-view"></i>Viewer Essentials</h2>
+
+            <h3>Selecting nodes</h3>
+            <ul>
+                <li><b>Click</b> a node to select it and open its details; <b>Ctrl/Cmd + click</b> adds to the selection.</li>
+                <li><b>Ctrl/Cmd + drag</b> a box to select a region; sweeping the band over already-selected nodes deselects them.</li>
+                <li><b>Right-click</b> a node to attach the current selection to the Chat Agent as a message chip.</li>
+                <li>The current selection is encoded into the URL hash - copy the address bar to share the exact nodes.</li>
+            </ul>
+
+            <h3>Hotkeys</h3>
+            <div class="hotkey-grid">
+                <div><span class="kbd">C</span></div><div>clear the selection</div>
+                <div><span class="kbd">F</span></div><div>complete the selection into a closed subgraph</div>
+                <div><span class="kbd">G</span></div><div>connect the selection back to the model inputs</div>
+                <div><span class="kbd">Y</span></div><div>copy the selected node names</div>
+                <div><span class="kbd">U</span></div><div>open the Subgraph Editor (preview, code, profiling) on the selection</div>
+                <div><span class="kbd">Ctrl/Cmd + F / E / G / U / I / Q</span></div><div>toggle the search, bird's-eye, selection list, layer-perf and compare panels</div>
+                <div><span class="kbd">Esc</span></div><div>close the most recently used floating panel</div>
+            </div>
+
+            <h3>Panels &amp; theme</h3>
+            <ul>
+                <li>Floating panels behave like desktop windows: drag them by the header, resize from the bottom-right <i>or top-left</i> corner, click to bring to front.</li>
+                <li>The bottom-left dock switches the light/dark theme and the precision highlight mode, and opens the Perf Agent and Chat Agent.</li>
+                <li>The <b>Profiling</b> button in the top bar opens the same subgraph preview as <span class="kbd">U</span>.</li>
+            </ul>
+
+            <h3>Create views by drag &amp; drop</h3>
+            <p>Drop an <code>.onnx</code> file (or a trex <code>layers.json</code>) anywhere onto a view page:
+               PerfView uploads it and opens the create page in a new tab with the file already attached.</p>
+        </div>
+
+        <div class="section-card" id="agents">
+            <h2><i class="el-icon-magic-stick"></i>AI Agents</h2>
+
+            <h3>Chat Agent - analysis assistant in the viewer</h3>
+            <ul>
+                <li>Open it with the chat icon in the bottom-left dock. On first use it asks for an
+                    OpenAI-compatible LLM endpoint (base URL, model, API key) - the configuration is stored in
+                    <b>your browser only</b>; chatting never sends it to the server.</li>
+                <li>Ask it to find and select nodes, compute custom statistics, draw live charts, run python
+                    against the model file, launch profiling runs on your saved platforms, or extract and
+                    download subgraphs. Its answers deep-link back into the graph.</li>
+                <li>Right-click a node (or use the menu that appears after selecting) to attach the current
+                    selection to your next message as a chip - the agent treats those exact nodes as the topic.</li>
+                <li>Sessions are stored per view and can be revisited from the tab bar at the top of the panel.</li>
+            </ul>
+
+            <h3>Perf Agent - autonomous optimization on a board</h3>
+            <ul>
+                <li>Open the Perf Agent panel from the dock and press <b>New Session</b>. Fill in the board's SSH
+                    credentials, a workspace folder, the LLM settings and the agent configuration; the startup
+                    script template documents every placeholder.</li>
+                <li>PerfView uploads the agent, your selected subgraph (or the whole model) and the script to the
+                    board and runs it; the session history streams the console live, and the agent's own web UI
+                    link appears once it starts.</li>
+                <li>The agent publishes every profiling experiment back to this PerfView server as comparable
+                    views, and its web UI links back to the exact node selection the session was launched from.</li>
+                <li>One-time board setup: a python environment with
+                    <code>pip install -r &lt;agent repo&gt;/requirements.txt</code>; the default startup script
+                    re-syncs the requirements on every launch so dependency updates never break a session.</li>
+            </ul>
+        </div>
+
+        <div class="section-card" id="best-practices">
+            <h2><i class="el-icon-star-off"></i>Best Practices</h2>
+            <h3>Export the right data from TensorRT</h3>
+            <p>Build your engine with the flags below so every PerfView feature has the data it needs:</p>
+            <pre>trtexec --onnx=model.onnx \
+        --exportLayerInfo=layers.json --exportProfile=profile.json \
+        --profilingVerbosity=detailed</pre>
+            <ul>
+                <li><code>--profilingVerbosity=detailed</code> is required for per-layer details and for the Trex engine graph.</li>
+                <li>Keep the build log: PerfView can regenerate LayerInfo/Profile from it at any time.</li>
+            </ul>
+
+            <h3>Organize with folders and descriptions</h3>
+            <p>Give related views a shared <b>Folder</b> name (for example one folder per model or per bug) and a
+               short description: the <a href="/views">views list</a> searches both the name and the folder, and
+               <code>perfview download --folder &lt;name&gt;</code> fetches a whole folder in one command.</p>
+
+            <h3>Fork instead of re-uploading</h3>
+            <p>Use <b>Fork From</b> on the create page (or open a view's URL with <code>?fork=&lt;id&gt;</code>) to
+               prefill every file slot from an existing view, then replace only the files that changed.</p>
+
+            <h3>Name your profiles in comparisons</h3>
+            <p>When comparison is enabled, set <b>Profile Name A/B</b> (for example "TRT 8.6" vs "TRT 10.0") so the
+               charts and tables in the view stay readable.</p>
+        </div>
+
+        <div class="section-card" id="faq">
+            <h2><i class="el-icon-question"></i>FAQ</h2>
+
+            <p class="faq-q">Which files are required to create a view?</p>
+            <p>Only the ONNX model for an ONNX view, and only the LayerInfo file for a Trex view. Every other
+               file is optional and simply unlocks more panels in the view.</p>
+
+            <p class="faq-q">I updated a view but the page still shows the old data.</p>
+            <p>Your browser cached the old graph files. Force-reload the view page (Ctrl+Shift+R) or clear the
+               browser cache for the site.</p>
+
+            <p class="faq-q">The Trex engine graph is empty or missing.</p>
+            <p>The engine was built without <code>--profilingVerbosity=detailed</code>. Rebuild the engine with
+               that flag and re-export the layer information.</p>
+
+            <p class="faq-q">What happens when I delete a view?</p>
+            <p>Deletion is soft: the view disappears from the list and its links stop resolving, but the
+               uploaded files and analysis results stay on the server. Ask the administrator if a deleted view
+               needs to be restored.</p>
+
+            <p class="faq-q">Can I load very large models?</p>
+            <p>Yes. Shape inference and layout run file-to-file on the server, so models beyond the 2GB
+               protobuf limit are supported; only the browser-side rendering depends on your machine.</p>
+
+            <p class="faq-q">Uploading the same file twice wastes space?</p>
+            <p>No. Files are deduplicated by content signature: re-uploading an identical file reuses the
+               existing copy and finishes instantly.</p>
+
+            <p class="faq-q">Where is my Chat Agent API key stored?</p>
+            <p>In your browser's localStorage only. For the Chat Agent it is sent directly from your browser to
+               the LLM endpoint you configured; the PerfView server never sees it. Launching a Perf Agent session
+               is the one exception: the key travels with the launch request so the agent can use it, and the
+               server hands it to the startup script as the <code>LLM_API_KEY</code> environment variable only -
+               it is never written into <code>start_agent.sh</code>, any other file, or the database.</p>
+
+            <p class="faq-q">A Perf Agent session fails right after launching.</p>
+            <p>Open the session's details: the history log contains the board console output, so the reason is
+               usually right there. The most common cause is a missing python package on the board. The
+               <b>current default</b> startup script syncs <code>pip install -r requirements.txt</code> before
+               launching (look for the <code>[perfview] Syncing agent python dependencies</code> line in the
+               log) - but a script you customized earlier keeps your version and does not sync. Open
+               <b>New Session</b> and press <b>Reset</b> on the script to pick up the latest template, or add
+               the pip line to your own script.</p>
+
+            <p class="faq-q">The agent's "Open PerfView" buttons show a configuration error.</p>
+            <p>The session was started without a PerfView server address. Sessions launched from this page set
+               it automatically; for manual launches export <code>PERFVIEW_SERVER</code> before starting the
+               agent.</p>
+        </div>
+
+        <div class="footer">PerfView · ONNX &amp; TensorRT performance analysis</div>
+    </div>
+</body>
+</html>

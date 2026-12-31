@@ -905,16 +905,20 @@ class SaveOnnx(BaseLoader):
             G_LOGGER.verbose(
                 f"Saving external data for ONNX model to: {external_data_path}"
             )
-            # onnx >= 1.18's convert_model_to_external_data raises FileExistsError rather than
-            # overwriting when the external data file already exists. Saving is expected to
-            # overwrite, so remove a stale file at the location first. Guard on isfile so a
-            # directory at that path is left untouched (os.remove would also raise on one).
-            if external_data_path and os.path.isfile(external_data_path):
-                os.remove(external_data_path)
+            # External data is written relative to the model, but onnx >= 1.18's
+            # convert_model_to_external_data raises FileExistsError if the location exists relative
+            # to the current working directory. A file there may be unrelated to this model, so use
+            # a path in a new temporary directory for now and set the real one afterwards.
+            tmp_location = ""
+            if external_data_path:
+                with tempfile.TemporaryDirectory() as tmpdir:
+                    tmp_location = os.path.join(
+                        os.path.basename(tmpdir), external_data_path
+                    )
             try:
                 onnx.external_data_helper.convert_model_to_external_data(
                     model,
-                    location=external_data_path,
+                    location=tmp_location,
                     all_tensors_to_one_file=util.default(
                         self.all_tensors_to_one_file, True
                     ),
@@ -927,11 +931,31 @@ class SaveOnnx(BaseLoader):
                     )
                 onnx.external_data_helper.convert_model_to_external_data(
                     model,
-                    location=external_data_path,
+                    location=tmp_location,
                     all_tensors_to_one_file=util.default(
                         self.all_tensors_to_one_file, True
                     ),
                 )
+
+            locations = onnx_util.get_external_data_locations(model)
+            new_locations = [loc for loc in locations if loc.value == tmp_location]
+            # Tensors that already used this path were not loaded, so the file still holds their data.
+            is_in_use = any(
+                os.path.normpath(loc.value) == os.path.normpath(external_data_path)
+                for loc in locations
+            )
+            for loc in new_locations:
+                loc.value = external_data_path
+
+            if external_data_path and new_locations and not is_in_use:
+                # onnx appends to external data files that already exist. Saving is expected to
+                # overwrite, so remove a stale file first. Guard on isfile so a directory at that
+                # path is left untouched (os.remove would also raise on one).
+                stale_path = os.path.join(
+                    os.path.dirname(self.path), external_data_path
+                )
+                if os.path.isfile(stale_path):
+                    os.remove(stale_path)
         else:
             if self.size_threshold is not None:
                 G_LOGGER.warning(

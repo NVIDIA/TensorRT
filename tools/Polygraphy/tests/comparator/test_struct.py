@@ -136,6 +136,34 @@ class TestRunResults:
         assert run_results["runner0"] == []
         assert list(run_results.keys()) == ["runner0", "runner1", "runner2"]
 
+    def test_equality_detects_missing_runner(self, run_results):
+        partial = RunResults([run_results[0]])
+
+        assert partial != run_results
+        assert run_results != partial
+
+    def test_equality_preserves_runner_order(self, run_results):
+        reordered = RunResults([run_results[1], run_results[0]])
+
+        assert run_results != reordered
+
+    def test_equality_after_save_and_load(self, run_results, tmp_path):
+        path = tmp_path / "results.json"
+        run_results.save(path)
+        loaded = RunResults.load(path)
+
+        assert loaded == run_results
+        assert run_results == loaded
+
+
+def test_iteration_result_equality_detects_missing_output():
+    outputs = make_outputs()
+    partial = IterationResult(outputs)
+    complete = IterationResult({**outputs, "aux": np.ones(1)})
+
+    assert partial != complete
+    assert complete != partial
+
 
 @pytest.mark.parametrize("module", [torch, np])
 class TestLazyArray:

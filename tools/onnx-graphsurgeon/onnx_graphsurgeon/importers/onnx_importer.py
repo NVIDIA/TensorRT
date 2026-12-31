@@ -17,7 +17,7 @@
 
 import copy
 from collections import OrderedDict
-from typing import List, Union, Dict, Any
+from typing import List, Union, Dict, Any, Optional, Sequence
 
 import numpy as np
 import onnx
@@ -63,23 +63,28 @@ def decode_onnx_string(raw: bytes, attr_name: str) -> str:
 
 
 def get_onnx_tensor_shape(
-    onnx_tensor: Union[onnx.ValueInfoProto, onnx.TensorProto],
-) -> List[int]:
-    shape = None
-    if isinstance(onnx_tensor, onnx.TensorProto) or isinstance(
-        onnx_tensor, onnx.SparseTensorProto
-    ):
-        shape = onnx_tensor.dims
-    else:
-        if onnx_tensor.type.tensor_type.HasField("shape"):
-            shape = []
-            for dim in onnx_tensor.type.tensor_type.shape.dim:
-                if dim.HasField("dim_param"):
-                    shape.append(dim.dim_param)
-                elif dim.HasField("dim_value"):
-                    shape.append(dim.dim_value)
-                else:
-                    shape.append(None)
+    onnx_tensor: Union[onnx.ValueInfoProto, onnx.TensorProto, onnx.SparseTensorProto],
+) -> Optional[Sequence[Union[int, str, None]]]:
+    if isinstance(onnx_tensor, (onnx.TensorProto, onnx.SparseTensorProto)):
+        return onnx_tensor.dims
+
+    value_type = onnx_tensor.type
+    type_field = value_type.WhichOneof("value")
+    if type_field not in ("tensor_type", "sparse_tensor_type"):
+        return None
+
+    tensor_type = getattr(value_type, type_field)
+    if not tensor_type.HasField("shape"):
+        return None
+
+    shape = []
+    for dim in tensor_type.shape.dim:
+        if dim.HasField("dim_param"):
+            shape.append(dim.dim_param)
+        elif dim.HasField("dim_value"):
+            shape.append(dim.dim_value)
+        else:
+            shape.append(None)
     return shape
 
 
@@ -378,6 +383,7 @@ class OnnxImporter(BaseImporter):
             inputs=retrieve_node_inputs(),
             outputs=retrieve_node_outputs(),
             domain=onnx_node.domain if onnx_node.HasField("domain") else None,
+            overload=getattr(onnx_node, "overload", "") or None,
         )
 
     @staticmethod
@@ -429,6 +435,7 @@ class OnnxImporter(BaseImporter):
             opset=opset,
             import_domains=import_domains,
             attrs=attributes,
+            overload=getattr(onnx_function, "overload", ""),
         )
 
     @staticmethod
@@ -574,15 +581,18 @@ def import_onnx(onnx_model: "onnx.ModelProto") -> Graph:
         for onnx_function in onnx_model.functions
     ]
 
-    # Functions are identified by their name and domain.
-    # Make sure that no two Functions share the same name and domain.
-    function_unqiue_ids = set()
+    # Functions are identified by their name, domain, and overload.
+    # Make sure that no two Functions share the same unique identifier.
+    function_unique_ids = set()
     for func in functions:
         unique_id = func.unique_id
-        if unique_id in function_unqiue_ids:
+        if unique_id in function_unique_ids:
             msg = "Model contains duplicate function definitions with "
-            msg += f'name="{func.name}" and domain="{func.domain}"'
+            msg += f'name="{func.name}", domain="{func.domain}"'
+            if func.overload:
+                msg += f', and overload="{func.overload}"'
             G_LOGGER.warning(msg)
+        function_unique_ids.add(unique_id)
 
     return OnnxImporter.import_graph(
         onnx_model.graph,
