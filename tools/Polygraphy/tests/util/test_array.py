@@ -254,6 +254,58 @@ class TestArrayMathFuncs:
         assert util.array.equal(obj, np.array(np_func(*build_inputs(np_arr))))
 
 
+@pytest.mark.parametrize("use_torch", [False, True], ids=["numpy", "torch"])
+class TestTopK:
+    def test_bool(self, use_torch):
+        arr = np.array([[False, True, False, True], [True, False, False, True]])
+        obj = torch.from_numpy(arr) if use_torch else arr
+
+        values, indices = util.array.topk(obj, 2, -1)
+
+        assert type(values) == type(obj)
+        assert util.array.dtype(values) == DataType.BOOL
+        assert util.array.to_numpy(values).tolist() == [[True, True], [True, True]]
+        assert util.array.to_numpy(indices).tolist() == [[1, 3], [0, 3]]
+
+    def test_bool_axis_0(self, use_torch):
+        arr = np.array([[False, True], [True, False]])
+        obj = torch.from_numpy(arr) if use_torch else arr
+
+        values, indices = util.array.topk(obj, 1, 0)
+
+        assert util.array.to_numpy(values).tolist() == [[True, True]]
+        assert util.array.to_numpy(indices).tolist() == [[1, 0]]
+
+    @pytest.mark.parametrize("dtype", [np.float16, np.float32, np.float64])
+    def test_nan_ranks_highest(self, use_torch, dtype):
+        arr = np.array([1.0, np.nan, np.inf, np.nan, 3.0], dtype=dtype)
+        obj = torch.from_numpy(arr) if use_torch else arr
+
+        values, indices = util.array.topk(obj, 5, -1)
+
+        assert util.array.to_numpy(indices).tolist() == [1, 3, 2, 4, 0]
+        values = util.array.to_numpy(values).astype(np.float64)
+        assert np.isnan(values[:2]).all()
+        assert values[2:].tolist() == [np.inf, 3.0, 1.0]
+
+    def test_nan_ranks_highest_axis_0(self, use_torch):
+        arr = np.array([[1.0, np.nan], [np.nan, 2.0]], dtype=np.float32)
+        obj = torch.from_numpy(arr) if use_torch else arr
+
+        _, indices = util.array.topk(obj, 1, 0)
+
+        assert util.array.to_numpy(indices).tolist() == [[1, 0]]
+
+
+def test_topk_numpy_and_torch_agree_with_nan():
+    arr = np.array([[0.5, np.nan, 0.25], [np.nan, 0.75, np.nan]], dtype=np.float32)
+
+    np_indices = util.array.topk(arr, 2, -1)[1]
+    torch_indices = util.array.topk(torch.from_numpy(arr), 2, -1)[1]
+
+    assert np_indices.tolist() == torch_indices.tolist() == [[1, 0], [0, 2]]
+
+
 @pytest.mark.parametrize(
     "pads, axes, expected_pads",
     [

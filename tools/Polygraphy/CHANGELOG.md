@@ -22,6 +22,9 @@ Dates are in YYYY-MM-DD format.
   unless the model still refers to data in it that was not loaded.
 - Fixed `surgeon prune` and `inspect sparsity` using the wrong axis for batched MatMul
   weights and failing on a vector weight on the left.
+- Fixed `util.array.topk` and the `top-<K>` post-processing function raising an error on boolean
+  outputs, which made `--postprocess top-<K>` fail for any model with a boolean output. The NumPy
+  implementation now also ranks NaN highest, as the PyTorch one does, so both return the same indices.
 
 
 ## v0.53.9 (2026-11-16)
