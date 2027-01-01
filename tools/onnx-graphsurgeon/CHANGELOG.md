@@ -32,6 +32,8 @@ Dates are in YYYY-MM-DD format.
   such models from being saved with external data.
 - Fixed the same error for tensors larger than 2 GiB in node attributes (for example `Constant` nodes), local functions
   and subgraphs.
+- Fixed `fold_constants()` replacing the output of random ops, such as `RandomNormalLike`, with a constant when their
+  inputs were constant. The exported model then used the same "random" values in every inference.
 
 
 ## v0.6.2 (2026-05-21)

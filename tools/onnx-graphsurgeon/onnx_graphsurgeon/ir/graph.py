@@ -720,6 +720,9 @@ class Graph(object):
         *Note: Due to how this function is implemented, the graph must be exportable to ONNX,
         and evaluable in ONNX-Runtime. Additionally, ONNX-Runtime must be installed.*
 
+        Nodes which generate random values, such as `RandomNormalLike`, are never folded, since their
+        outputs can differ in every inference.
+
         Args:
             fold_shapes (bool):
                     Whether to fold `Shape` nodes in the graph.
@@ -966,6 +969,35 @@ class Graph(object):
         graph_clone.producer_name = ""
         graph_clone.producer_version = ""
 
+        functions = {func.unique_id: func for func in graph_clone.functions}
+
+        def is_random(node):
+            """
+            Whether the node, or any node in its subgraphs or local function, generates random values
+            """
+            RANDOM_OPS = [
+                "Bernoulli",
+                "Multinomial",
+                "RandomNormal",
+                "RandomNormalLike",
+                "RandomUniform",
+                "RandomUniformLike",
+            ]
+            if node.op in RANDOM_OPS:
+                return True
+
+            bodies = list(node.subgraphs())
+            if node.op == "If" and isinstance(node.inputs[0], Constant):
+                # The branch which is not taken does not affect the outputs.
+                cond = node.inputs[0].values.item()
+                not_taken = node.attrs["else_branch" if cond else "then_branch"]
+                bodies = [body for body in bodies if body is not not_taken]
+
+            func = functions.get((node.domain, node.op, node.overload or ""))
+            if func is not None:
+                bodies.append(func)
+            return any(is_random(elem) for body in bodies for elem in body.nodes)
+
         def update_foldable_outputs(graph_constants):
             def is_foldable(node):
                 NO_FOLD_OPS = [
@@ -992,8 +1024,10 @@ class Graph(object):
                         foreign_tensors
                     )
 
-                return all_subgraph_foreign_tensors_const and not should_exclude_node(
-                    node
+                return (
+                    all_subgraph_foreign_tensors_const
+                    and not is_random(node)
+                    and not should_exclude_node(node)
                 )
 
             # Walks along the outputs of graph_constants to see if they can also be computed statically.
