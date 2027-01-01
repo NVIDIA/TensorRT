@@ -27,7 +27,6 @@
 
 #include <cassert>
 #include <cstring>
-#include <limits>
 #include <vector>
 
 using namespace nvinfer1;
@@ -49,15 +48,15 @@ __global__ void skiplnDQQ(int32_t const ld, int8_t const* input, int8_t const* s
     int8_t inLocal[VPT];
     int8_t skipLocal[VPT];
 
-    __half inLocalDQ[VPT]; // dequantized input + skip + bias
+    float inLocalDQ[VPT];  // dequantized input + skip + bias
     __half biasLocal[VPT];  // bias and beta
     __half gammaLocal[VPT];
     copy<sizeof(int8_t) * VPT>(&input[idx], inLocal);
     copy<sizeof(int8_t) * VPT>(&skip[idx], skipLocal);
     copy<sizeof(__half) * VPT>(&bias[threadIdx.x * VPT], biasLocal);
-    __half2 loc = __floats2half2_rn(0.f, 0.f); // accumulator
+    kvp<float> loc(0, 0); // accumulator
 
-    const __half rld = __half(1) / __half(ld);
+    const float rld = 1.F / ld;
 #pragma unroll
     for (int32_t it = 0; it < VPT; it++)
     {
@@ -67,39 +66,41 @@ __global__ void skiplnDQQ(int32_t const ld, int8_t const* input, int8_t const* s
         inLocalDQ[it] = dqScaleIn * tmpIn + dqScaleSkip * tmpSkip;
 
         if (hasBias)
-            inLocalDQ[it] += biasLocal[it];
-        const __half tmp = rld * inLocalDQ[it];
-        const __half2 tmp2 = __halves2half2(tmp, tmp * inLocalDQ[it]);
-        loc = loc + tmp2;
+            inLocalDQ[it] += float(biasLocal[it]);
+        const float tmp = rld * inLocalDQ[it];
+        loc = loc + kvp<float>(tmp, tmp * inLocalDQ[it]);
     }
     // load parameters
     copy<sizeof(__half) * VPT>(&beta[threadIdx.x * VPT], biasLocal);
     copy<sizeof(__half) * VPT>(&gamma[threadIdx.x * VPT], gammaLocal);
 
-    using BlockReduce = cub::BlockReduce<__half2, TPB>;
+    using BlockReduce = cub::BlockReduce<kvp<float>, TPB>;
     __shared__ typename BlockReduce::TempStorage tempStorage;
-    __shared__ __half mu;     // mean
-    __shared__ __half rsigma; // 1 / std.dev.
+    __shared__ float mu;     // mean
+    __shared__ float rsigma; // 1 / std.dev.
 
-    const __half2 sum2 = BlockReduce(tempStorage).Reduce(loc, [](auto const& lhs, auto const& rhs){return lhs + rhs;});
+    const auto sumKV = BlockReduce(tempStorage).Reduce(loc, [](auto const& lhs, auto const& rhs){return lhs + rhs;});
 
     if (threadIdx.x == 0)
     {
-        mu = __low2half(sum2);
-        rsigma = rsqrt(__high2half(sum2) - mu * mu + std::numeric_limits<half>::epsilon());
+        mu = sumKV.key;
+        rsigma = layerNormRSigma(sumKV);
     }
     __syncthreads();
+
+#pragma unroll
+    for (int32_t it = 0; it < VPT; it++)
+    {
+        inLocalDQ[it] = float(gammaLocal[it]) * (inLocalDQ[it] - mu) * rsigma + float(biasLocal[it]);
+    }
 
     static_assert(VPT % 4 == 0, "");
     uint32_t outLocal[VPT / 4U];
 #pragma unroll
     for (int32_t it = 0; it < VPT / 4U; it++)
     {
-        float const tmp0 = gammaLocal[it * 4 + 0] * (inLocalDQ[it * 4 + 0] - mu) * rsigma + biasLocal[it * 4 + 0];
-        float const tmp1 = gammaLocal[it * 4 + 1] * (inLocalDQ[it * 4 + 1] - mu) * rsigma + biasLocal[it * 4 + 1];
-        float const tmp2 = gammaLocal[it * 4 + 2] * (inLocalDQ[it * 4 + 2] - mu) * rsigma + biasLocal[it * 4 + 2];
-        float const tmp3 = gammaLocal[it * 4 + 3] * (inLocalDQ[it * 4 + 3] - mu) * rsigma + biasLocal[it * 4 + 3];
-        outLocal[it] = float4_to_char4(tmp0 * qScale, tmp1 * qScale, tmp2 * qScale, tmp3 * qScale);
+        outLocal[it] = float4_to_char4(inLocalDQ[it * 4 + 0] * qScale, inLocalDQ[it * 4 + 1] * qScale,
+            inLocalDQ[it * 4 + 2] * qScale, inLocalDQ[it * 4 + 3] * qScale);
     }
 
     copy<sizeof(int8_t) * VPT>(outLocal, &output[idx]);
@@ -118,42 +119,43 @@ __global__ void skipln_vec(
     copy<sizeof(T) * VPT>(&input[idx], inLocal);
     copy<sizeof(T) * VPT>(&skip[idx], skipLocal);
     copy<sizeof(T) * VPT>(&bias[threadIdx.x * VPT], biasLocal);
-    T local = 0.f;
-    T local2 = 0.f;
+    float local = 0.f;
+    float local2 = 0.f;
 
-    const T rld = T(1) / T(ld);
+    const float rld = 1.F / ld;
 #pragma unroll
     for (int32_t it = 0; it < VPT; it++)
     {
         inLocal[it] += skipLocal[it];
         if (hasBias)
             inLocal[it] += biasLocal[it];
-        const T tmp = rld * inLocal[it];
+        const float val(inLocal[it]);
+        const float tmp = rld * val;
         local += tmp;
-        local2 += tmp * inLocal[it];
+        local2 += tmp * val;
     }
 
     copy<sizeof(T) * VPT>(&beta[threadIdx.x * VPT], biasLocal);
     copy<sizeof(T) * VPT>(&gamma[threadIdx.x * VPT], skipLocal);
 
-    using BlockReduce = cub::BlockReduce<kvp<T>, TPB>;
+    using BlockReduce = cub::BlockReduce<kvp<float>, TPB>;
     __shared__ typename BlockReduce::TempStorage tempStorage;
-    __shared__ T mu;     // mean
-    __shared__ T rsigma; // 1 / std.dev.
+    __shared__ float mu;     // mean
+    __shared__ float rsigma; // 1 / std.dev.
 
-    auto const sumKV = BlockReduce(tempStorage).Reduce(kvp<T>(local, local2), [](auto const& lhs, auto const& rhs){return lhs + rhs;});
+    auto const sumKV = BlockReduce(tempStorage).Reduce(kvp<float>(local, local2), [](auto const& lhs, auto const& rhs){return lhs + rhs;});
 
     if (threadIdx.x == 0)
     {
         mu = sumKV.key;
-        rsigma = rsqrt(sumKV.value - mu * mu + std::numeric_limits<T>::epsilon());
+        rsigma = layerNormRSigma(sumKV);
     }
     __syncthreads();
     ///*
 #pragma unroll
     for (int32_t it = 0; it < VPT; it++)
     {
-        inLocal[it] = skipLocal[it] * (inLocal[it] - mu) * rsigma + biasLocal[it];
+        inLocal[it] = T(float(skipLocal[it]) * (float(inLocal[it]) - mu) * rsigma + float(biasLocal[it]));
     }
     /* */
 
@@ -165,11 +167,11 @@ __global__ void skipLayerNormKernelSmall(
     int32_t const ld, const T* input, const T* skip, const T* beta, const T* gamma, T* output, const T* bias)
 {
 
-    const T rld = T(1) / T(ld);
+    const float rld = 1.F / ld;
     int32_t const offset = blockIdx.x * ld;
 
     // reduce x and x^2
-    kvp<T> threadData(0, 0);
+    kvp<float> threadData(0, 0);
     int32_t const idx = offset + threadIdx.x;
     T val = 0;
 
@@ -182,22 +184,23 @@ __global__ void skipLayerNormKernelSmall(
             val += bias[threadIdx.x];
         }
 
-        const T rldval = rld * val;
-        threadData = threadData + kvp<T>(rldval, rldval * val);
+        const float valF(val);
+        const float rldval = rld * valF;
+        threadData = threadData + kvp<float>(rldval, rldval * valF);
     }
 
-    layerNormSmall<T, T, TPB>(val, threadData, ld, idx, beta, gamma, output);
+    layerNormSmall<T, T, TPB>(float(val), threadData, ld, idx, beta, gamma, output);
 }
 
 template <typename T, unsigned TPB, bool hasBias>
 __global__ void skipLayerNormKernel(
     int32_t const ld, const T* input, const T* skip, const T* beta, const T* gamma, T* output, const T* bias)
 {
-    const T rld = T(1) / T(ld);
+    const float rld = 1.F / ld;
     int32_t const offset = blockIdx.x * ld;
 
     // reduce x and x^2
-    kvp<T> threadData(0, 0);
+    kvp<float> threadData(0, 0);
 
     for (int32_t i = threadIdx.x; i < ld; i += TPB)
     {
@@ -208,12 +211,13 @@ __global__ void skipLayerNormKernel(
         {
             val += T(bias[i]);
         }
-        const T rldval = rld * val;
-        threadData = threadData + kvp<T>(rldval, rldval * val);
+        const float valF(val);
+        const float rldval = rld * valF;
+        threadData = threadData + kvp<float>(rldval, rldval * valF);
         output[idx] = val;
     }
 
-    layerNorm<T, T, T, TPB>(threadData, ld, offset, beta, gamma, output);
+    layerNorm<T, T, TPB>(threadData, ld, offset, beta, gamma, output);
 }
 
 template <bool hasBias>

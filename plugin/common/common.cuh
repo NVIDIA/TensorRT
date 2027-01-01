@@ -250,63 +250,72 @@ __device__ inline kv_half2 operator+(const kv_half2& a, const kv_half2& b)
 template <typename T>
 using kvp = cub::KeyValuePair<T, T>;
 
-template <typename T, typename R, typename P, int32_t TPB>
+// 1 / std.dev. from the reduced mean of x (key) and x^2 (value). Rounding can make the variance of a (nearly)
+// constant row zero or negative, so it is clamped and offset to keep the result finite.
+__device__ inline float layerNormRSigma(const kvp<float>& meanKV)
+{
+    return rsqrtf(fmaxf(meanKV.value - meanKV.key * meanKV.key, 0.F) + FLT_EPSILON);
+}
+
+// The moments are reduced in float for every T: in half, E[x^2] overflows at an RMS of 256 and the variance cancels.
+template <typename T, typename P, int32_t TPB>
 __device__ inline void layerNorm(
-    const kvp<R>& threadData, const int32_t ld, const int32_t offset, const P* beta, const P* gamma, T* output)
+    const kvp<float>& threadData, const int32_t ld, const int32_t offset, const P* beta, const P* gamma, T* output)
 {
     // Assuming threadData is already divided by ld
 
-    using BlockReduce = cub::BlockReduce<kvp<R>, TPB>;
+    using BlockReduce = cub::BlockReduce<kvp<float>, TPB>;
     __shared__ typename BlockReduce::TempStorage temp_storage;
-    __shared__ R mu;     // mean
-    __shared__ R rsigma; // 1 / std.dev.
+    __shared__ float mu;     // mean
+    __shared__ float rsigma; // 1 / std.dev.
 
     const auto sumKV = BlockReduce(temp_storage).Reduce(threadData, [](auto const& lhs, auto const& rhs){return lhs + rhs;});
 
     if (threadIdx.x == 0)
     {
         mu = sumKV.key;
-        rsigma = rsqrt(sumKV.value - mu * mu);
+        rsigma = layerNormRSigma(sumKV);
     }
     __syncthreads();
 
     for (int32_t i = threadIdx.x; i < ld; i += TPB)
     {
         const int32_t idx = offset + i;
-        const R val = output[idx];
-        const R g(gamma[i]);
-        const R b(beta[i]);
-        output[idx] = g * (val - mu) * rsigma + b;
+        const float val = output[idx];
+        const float g(gamma[i]);
+        const float b(beta[i]);
+        output[idx] = T(g * (val - mu) * rsigma + b);
     }
 }
 
 template <typename T, typename P, int32_t TPB>
 __device__ inline void layerNormSmall(
-    const T val, const kvp<T>& threadData, const int32_t ld, const int32_t idx, const P* beta, const P* gamma, T* output)
+    const float val, const kvp<float>& threadData, const int32_t ld, const int32_t idx, const P* beta, const P* gamma,
+    T* output)
 {
     // Assuming threadData is already divided by ld
     // Small settings: the block covers the leading dimension TPB >= ld. The input
     // value is available in a register
 
-    using BlockReduce = cub::BlockReduce<kvp<T>, TPB>;
+    using BlockReduce = cub::BlockReduce<kvp<float>, TPB>;
     __shared__ typename BlockReduce::TempStorage temp_storage;
-    __shared__ T mu;     // mean
-    __shared__ T rsigma; // 1 / std.dev.
+    __shared__ float mu;     // mean
+    __shared__ float rsigma; // 1 / std.dev.
 
     const auto sumKV = BlockReduce(temp_storage).Reduce(threadData, [](auto const& lhs, auto const& rhs){return lhs + rhs;});
 
     if (threadIdx.x == 0)
     {
         mu = sumKV.key;
-        rsigma = rsqrt(sumKV.value - mu * mu);
+        rsigma = layerNormRSigma(sumKV);
     }
     __syncthreads();
 
     if (threadIdx.x < ld)
     {
-        const T g(gamma[threadIdx.x]);
-        const T b(beta[threadIdx.x]);
-        output[idx] = g * (val - mu) * rsigma + b;
+        const float g(gamma[threadIdx.x]);
+        const float b(beta[threadIdx.x]);
+        output[idx] = T(g * (val - mu) * rsigma + b);
     }
 }
 
